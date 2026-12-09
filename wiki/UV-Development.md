@@ -14,13 +14,14 @@ uv run --extra test pytest
 ## Failure-first diagnostics
 
 ```sh
-uv run pytest --context --context-live --tb=no
-uv run pytest-context first
-uv run pytest-context failures
-uv run pytest-context summary
+uv run pytest --context
+uv run pytest --context --context-file results.jsonl
+uv run pytest-context first --file results.jsonl
+uv run pytest-context failures --file results.jsonl
+uv run pytest-context summary --file results.jsonl
 ```
 
-The default report is `.pytest-context/report.jsonl`. The plugin preserves pytest's exit status. The synthetic demonstration deliberately fails.
+The default report is a JSONL stream to stdout; request a file explicitly. The plugin preserves pytest's exit status. The synthetic demonstration deliberately fails.
 
 ## Report formats
 
@@ -54,3 +55,5 @@ The direct benchmark command is `uv run python benchmarks/run.py`.
 See the [README](https://github.com/RuchirChawdhry/pytest-context/blob/main/README.md) for plugin options and the [benchmark documentation](https://github.com/RuchirChawdhry/pytest-context/blob/main/benchmarks/README.md) for synthetic scenarios.
 
 This page is maintained at `wiki/UV-Development.md` in the main repository.
+
+See [Report controls and queries](Report-Controls).

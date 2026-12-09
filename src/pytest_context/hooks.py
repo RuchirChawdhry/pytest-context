@@ -2,11 +2,13 @@
 from collections import Counter, defaultdict
 from time import time_ns
 import pytest
-from .collectors.assertions import AssertionCapture
+from .collectors.assertions import AssertionCapture, assertion_site
 from .collectors.calls import CallCapture
 from .collectors.exceptions import exception_record, report_error
 from .collectors.streams import streams
 from .models import Run
+from .processors.fields import project
+from .processors.budget import bound_event
 from .processors.fingerprints import fingerprint, source_fingerprint
 from .processors.relevance import hidden_frames
 from .renderers.text import failure_text
@@ -38,8 +40,9 @@ class Reporter:
     # Capture real comparison operands without changing pytest's native explanation.
     @pytest.hookimpl(wrapper=True, tryfirst=True)
     def pytest_assertrepr_compare(self, op, left, right):
+        site = assertion_site()
         explanations = yield
-        self.assertions.observe(op, left, right, explanations)
+        self.assertions.observe(op, left, right, explanations, site)
         return explanations
 
     # Observe returned project calls without replacing pytest's test execution.
@@ -65,7 +68,7 @@ class Reporter:
         finally:
             self.assertions.clear()
             if report.when == "call":
-                self.calls.recent.clear()
+                self.calls.clear()
         return report
 
     # Track test outcomes by node ID, counting teardown failures only once.
@@ -114,6 +117,10 @@ class Reporter:
         if not self.config.getoption("context_no_streams"):
             payload["streams"] = streams(report, self.limit)
         event = self.run.event("failure", **payload)
+        event = project(event, *self.config._context_fields)
+        if self.config._context_redactor is not None:
+            event = self.config._context_redactor.event(event)
+        event = bound_event(event, self.config.getoption("context_max_event_bytes"))
         self.storage.write(event)
         if self.history is not None:
             self.history.observe(event)

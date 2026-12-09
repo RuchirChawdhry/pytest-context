@@ -10,17 +10,20 @@ Failure-first, agent-friendly pytest diagnostics. No inference; native serialize
 git clone https://github.com/RuchirChawdhry/pytest-context.git
 cd pytest-context
 uv sync --extra test
-uv run pytest --context --context-live --tb=no
-uv run pytest-context first
-uv run pytest-context failures
-uv run pytest-context summary
+uv run pytest --context
+uv run pytest --context | uv run pytest-context first
+uv run pytest --context | uv run pytest-context failures
+uv run pytest --context --context-file results.jsonl
+uv run pytest-context first --file results.jsonl
+uv run pytest-context failures --file results.jsonl
+uv run pytest-context summary --file results.jsonl
 ```
 
 `uv sync` creates the local virtual environment and installs the project in editable mode. Use `uv run` to execute commands without manually activating the environment.
 
-The plugin is inactive without --context. The default artifact is .pytest-context/report.jsonl; override it with --context-file PATH. Each failure event is flushed immediately, carries a run ID and sequence, and contains its test ID, phase, exception, relevant traceback frames, function source and captured output. Passing tests only contribute to the final summary. Fingerprints group repeated failures without discarding them. Pytest's native exit codes are retained.
+The plugin is inactive without --context. The default is a live JSONL stream to stdout; no report file is created unless explicitly requested with --context-file PATH or --context-output FORMAT=PATH. Each failure event is flushed immediately, carries a run ID and sequence, and contains its test ID, phase, exception, relevant traceback frames, function source and captured output. Passing tests only contribute to the final summary. Fingerprints group repeated failures without discarding them. Pytest's native exit codes are retained.
 
---context-live adds compact immediate terminal messages; --tb=no suppresses the duplicate native traceback. --context-no-source and --context-no-streams suppress those fields. --context-locals opts in to scalar local values. --context-max-chars limits individual text fields (default 4000). Do not share report artifacts without review: source, messages, local values and output may contain secrets. Capture depends on pytest capture settings; -s disables normal stdout capture. Parallel execution is supported with the optional parallel extra (pytest-xdist).
+--context-live requires an explicit file destination and adds compact immediate terminal messages; --tb=no suppresses the duplicate native traceback. --context-no-source and --context-no-streams suppress those fields. --context-locals opts in to scalar local values. --context-max-chars limits individual text fields (default 4000). Do not share report artifacts without review: source, messages, local values and output may contain secrets. Capture depends on pytest capture settings; -s disables normal stdout capture. Parallel execution is supported with the optional parallel extra (pytest-xdist).
 
 ## Development
 
@@ -40,16 +43,19 @@ The existing [reporter comparison harness](benchmarks/README.md) includes delibe
 
 Seven formats: json, json-ctrf (alias ctrf), yaml (yml), jsonl, toml, text (txt), markdown (md).
 
-    uv run pytest --context-format json --context-file stdout
+    uv run pytest --context
+    uv run pytest --context-format json
+    uv run pytest --context-file events.jsonl
+    uv run pytest --context-output jsonl=stdout --context-output json=report.json
     uv run pytest --context-format yaml --context-file stderr
     uv run pytest --context-format toml --context-file report.toml
     uv run pytest --context-output jsonl=events.jsonl --context-output markdown=stdout
 
-Output flags implicitly enable the plugin. Without a destination, reports use .pytest-context/report.<extension>. Repeat --context-output FORMAT=DEST for multiple destinations. Do not mix it with --context-format/--context-file. Stream destinations suppress native pytest terminal reporting and require captured output (not -s or tee-sys). Third-party plugins writing directly to streams may still interfere. JSONL flushes during execution; all other formats finish at session end. Existing query CLI reads native JSONL only. CTRF includes all completed test outcomes and puts collection failures and detailed native evidence in namespaced extra fields.
+Output flags implicitly enable the plugin. Without a destination, reports go to stdout; `-` is an alias for stdout. Explicit file destinations replace stdout unless a separate stdout output is requested. Repeat --context-output FORMAT=DEST for multiple destinations. Do not mix it with --context-format/--context-file. Stream destinations suppress native pytest terminal reporting and require captured output (not -s or tee-sys). Third-party plugins writing directly to streams may still interfere. JSONL flushes during execution; all other formats finish at session end. The query CLI reads native JSONL from stdin by default; use --file PATH for saved reports. The `first` command flushes its first match immediately and drains stdin until the producer finishes. When piping, use your shell’s pipeline status handling to retain pytest’s exit code (e.g. `set -o pipefail` in Bash). CTRF includes all completed test outcomes and puts collection failures and detailed native evidence in namespaced extra fields.
 
 ## Scope
 
-Stronger redaction and additional outcome/schema validation remain future work. General benchmarks cover elapsed time, memory, report size and correctness. Agent orchestration/integration and comparative token-efficiency benchmarking are explicitly out of scope. Existing baseline comparisons are retained as development fixtures, not a token-efficiency project.
+Additional outcome/schema validation and stronger secret-detection coverage remain future work. General benchmarks cover elapsed time, memory, report size and correctness. Agent orchestration/integration and comparative token-efficiency benchmarking are explicitly out of scope. Existing baseline comparisons are retained as development fixtures, not a token-efficiency project.
 
 ## Structured assertions
 
@@ -67,10 +73,24 @@ uv sync --extra parallel
 uv run pytest -n 2 --context-output jsonl=stdout
 ```
 
-- Standard reports include up to eight distinct recently observed project functions, including functions that returned before an assertion failed. The call-phase observer is bounded and uses Python's current-thread profiling facility inside pytest's native execution hook. It does not reexecute functions, replace an existing profiler, observe background threads, or identify a definitive causal function. No-source disables it unless arguments were requested.
+- Standard reports include up to eight distinct observed project functions, prioritizing direct test calls, including functions that returned before an assertion failed. The call-phase observer is bounded and uses Python's current-thread profiling facility inside pytest's native execution hook. It does not reexecute functions, replace an existing profiler, observe background threads, or identify a definitive causal function. No-source disables it unless arguments were requested.
 - Arguments are opt-in. Entry snapshots are available for observed calls, and failure-time snapshots for visible project traceback frames. Custom objects are opaque, and sensitive argument names receive basic redaction. Source, assertion operands, output and node IDs can still contain secrets.
 - Minimal omits source/streams and keeps one traceback frame; standard retains up to eight and full up to 24. Per-field limits are 800/4000/16000 characters respectively unless explicitly overridden. Full does not enable sensitive arguments/locals.
 - Source groups use the terminal visible project location, exception type and phase, independently of the test-family fingerprint. All failures remain independent.
 - Optional history stores only failure identities and compares with the previous baseline. A previous failure is resolved only when the same phase passes; unrun/skipped entries remain unresolved. A different fingerprint in a failed phase is classified as changed (and the new fingerprint as new). Aborted runs do not replace the baseline; use a separate history file for concurrent invocations.
 - With xdist, workers enrich native pytest reports and the controller owns output, sequencing, summary and history. JSONL ordering reflects controller arrival order. Use the same plugin environment on all workers.
 
+
+Runtime overhead: see [benchmark instructions](benchmarks/README.md#native-pytest-overhead). CI publishes measurements for pytest 8 and 9 after compatibility checks pass.
+
+## Report controls and queries
+
+```sh
+uv run pytest --context --context-include assertion,source,related_calls
+uv run pytest --context --context-exclude stdout,stderr,locals
+uv run pytest --context --context-max-event-bytes 8000 --context-redact
+uv run pytest-context failures --file results.jsonl --type TypeError --limit 3
+uv run pytest-context failures --file results.jsonl --fields assertion,source --format yaml
+```
+
+Use native pytest options for execution, selection, capture and terminal output. Named report profiles in `[tool.pytest-context.profiles.NAME]` are activated with `--context-profile NAME`. Use pytest's existing `addopts` for ordinary defaults. The event budget measures compact JSONL bytes, records truncation and never drops failures; mandatory identity can exceed an impossible cap. Redaction is best-effort and does not sanitize native pytest output, node IDs or history identities. See the [report controls guide](https://github.com/RuchirChawdhry/pytest-context/wiki/Report-Controls).

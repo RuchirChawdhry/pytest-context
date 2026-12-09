@@ -7,13 +7,13 @@ name = "pytest-context"
 version = "0.2.0"
 description = "Failure-first, agent-oriented pytest diagnostics"
 requires-python = ">=3.10"
-dependencies = ["pytest>=8,<10", "PyYAML>=6,<7", "tomli-w>=1,<2"]
+dependencies = ["pytest>=8,<10", "PyYAML>=6,<7", "tomli-w>=1,<2", "tomli>=2; python_version < '3.11'"]
 
 readme = "README.md"
 
 [project.optional-dependencies]
 parallel = ["pytest-xdist>=3.6,<4"]
-test = ["tomli>=2; python_version < '3.11'", "pytest-xdist>=3.6,<4"]
+test = ["pytest-xdist>=3.6,<4"]
 
 [project.entry-points.pytest11]
 context = "pytest_context.plugin"

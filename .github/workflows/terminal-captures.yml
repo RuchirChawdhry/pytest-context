@@ -22,7 +22,7 @@ jobs:
           version: latest-known
           require-checksums: true
           python-version: '3.13'
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xterm xvfb xauth xdotool imagemagick fonts-dejavu-core
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends xterm xvfb xauth xdotool imagemagick fonts-dejavu-core
       - run: uv run --no-project --python 3.13 python benchmarks/run.py --reporter ${{ matrix.reporter }} --scenario success --scenario failure --color yes
       - run: xvfb-run -a -s '-screen 0 1920x2400x24' uv run --no-project --python 3.13 python benchmarks/capture_terminal.py --results benchmarks/results --out captures
       - uses: actions/upload-artifact@v4

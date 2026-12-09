@@ -65,3 +65,28 @@ def test_context_capabilities(tmp_path):
     assert len(failure["error"]["frames"]) == 1
     assert "source" not in failure["error"]["frames"][0]
     assert not failure["error"]["related_calls"]
+
+
+# Interpreter pseudo-files and repeated nested calls must not evict real direct calls.
+def test_returned_call_retention(tmp_path):
+    app = "def target(n):\n    return n + 1\n"
+    for n in range(24):
+        app += f"def helper_{n}():\n    return {n}\n"
+    app += "def noisy():\n" + "".join(f"    helper_{n}()\n" for n in range(24))
+    (tmp_path / "app.py").write_text(app, encoding="utf-8")
+    (tmp_path / "test_sample.py").write_text(
+        "from app import target, noisy\n"
+        "from pathlib import Path\n"
+        "def test_result():\n"
+        "    actual = target(4)\n"
+        "    noisy()\n"
+        "    for _ in range(30):\n"
+        "        Path('.').resolve()\n"
+        "    assert actual == 6\n", encoding="utf-8")
+    code, events = run_suite(tmp_path, "--context-args")
+    assert code == 1
+    calls = events[1]["error"]["related_calls"]
+    assert all(not c["file"].startswith("<") for c in calls)
+    target = next(c for c in calls if c["function"] == "target")
+    assert target["direct_test_call"] is True
+    assert target["arguments_at_entry"]["n"]["value"] == 4

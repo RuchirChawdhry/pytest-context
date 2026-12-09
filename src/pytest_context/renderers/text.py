@@ -57,6 +57,10 @@ def detail(event):
     lines.extend(error_lines(event["error"]))
     for stream in event.get("streams", []):
         lines.extend([stream["section"] + ":", stream["text"].rstrip()])
+    if "truncation" in event:
+        lines.append("Truncated: " + ", ".join(event["truncation"]["removed"]))
+        if event["truncation"].get("budget_exceeded"):
+            lines.append("Required identity exceeds configured byte budget.")
     return "\n".join(lines)
 
 

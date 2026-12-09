@@ -1,9 +1,12 @@
 """Pytest entry point."""
 import sys
+import re
 from pathlib import Path
 from .processors.delta import History
 import pytest
-from .config import add_options, enabled, outputs, apply_verbosity
+from .config import add_options, enabled, outputs, apply_verbosity, apply_fields
+from .profiles import apply_profiles
+from .processors.redaction import Redactor
 from .hooks import Reporter
 from .storage import Storage
 
@@ -16,9 +19,25 @@ def pytest_addoption(parser):
 # Configure after pytest's terminal reporter registers so stream reports stay clean.
 @pytest.hookimpl(trylast=True)
 def pytest_configure(config):
+    apply_profiles(config)
     if not enabled(config):
         return
     apply_verbosity(config)
+    apply_fields(config)
+    config._context_redactor = None
+    fields = config.getoption("context_redact_fields")
+    patterns = config.getoption("context_redact_pattern") or []
+    if config.getoption("context_redact") or fields is not None or patterns:
+        names = [name.strip() for name in fields.split(",")] if fields is not None else None
+        if names is not None and not all(names):
+            raise pytest.UsageError("redaction field names must not be empty")
+        try:
+            config._context_redactor = Redactor(names, patterns)
+        except re.error as exc:
+            raise pytest.UsageError(f"invalid context redaction pattern: {exc}") from exc
+    event_limit = config.getoption("context_max_event_bytes")
+    if event_limit is not None and event_limit < 512:
+        raise pytest.UsageError("--context-max-event-bytes must be at least 512")
     if config.getoption("context_max_chars") < 64:
         raise pytest.UsageError("--context-max-chars must be at least 64")
     # Workers enrich native TestReports; pytest/xdist serializes their primitive fields.
