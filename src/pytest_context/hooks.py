@@ -117,6 +117,8 @@ class Reporter:
             payload["streams"] = streams(report, self.limit)
         event = self.run.event("failure", **payload)
         event = project(event, *self.config._context_fields)
+        if self.config._context_redactor is not None:
+            event = self.config._context_redactor.event(event)
         event = bound_event(event, self.config.getoption("context_max_event_bytes"))
         self.storage.write(event)
         if self.history is not None:

@@ -12,6 +12,9 @@ OPTIONS = {
     "no-source": ("context_no_source", bool), "no-streams": ("context_no_streams", bool),
     "arguments": ("context_args", bool), "locals": ("context_locals", bool),
     "verbosity": ("context_verbosity", str), "max-chars": ("context_max_chars", int),
+    "redact": ("context_redact", bool),
+    "redact-fields": ("context_redact_fields", list),
+    "redact-patterns": ("context_redact_pattern", list),
     "max-event-bytes": ("context_max_event_bytes", int),
     "include": ("context_include", list), "exclude": ("context_exclude", list),
 }
@@ -30,7 +33,7 @@ def validate(values):
             raise ValueError(f"invalid value for {key}")
         if key == "verbosity" and value not in ("minimal", "standard", "full"):
             raise ValueError("invalid verbosity")
-        result[option] = ",".join(value) if key in ("include", "exclude") else value
+        result[option] = ",".join(value) if key in ("include", "exclude", "redact-fields") else value
     return result
 
 

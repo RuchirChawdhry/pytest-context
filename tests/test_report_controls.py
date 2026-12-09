@@ -55,3 +55,15 @@ def test_event_budget(tmp_path):
     assert failure["nodeid"].endswith("::test_bad")
     assert failure["error"]["frames"][-1]["line"] == 3
     assert failure["truncation"]["removed"]
+
+
+# Redaction happens before report output and covers native capture plus exception text.
+def test_redaction(tmp_path):
+    import json
+    (tmp_path / "test_fields.py").write_text("def test_bad():\n    print('Bearer abc123')\n    raise ValueError('private-42')\n")
+    code, records = run_suite(tmp_path, "--context-redact", "--context-redact-pattern", "private-[0-9]+")
+    assert code == 1
+    serialized = json.dumps(records[1])
+    assert "abc123" not in serialized
+    assert "private-42" not in serialized
+    assert "[redacted]" in serialized
