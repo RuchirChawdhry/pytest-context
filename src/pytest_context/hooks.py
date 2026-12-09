@@ -12,6 +12,7 @@ from .collectors.fixtures import fixture_context, fixture_definition
 from .collectors.parameters import parameters
 from .collectors.streams import streams
 from .collectors.subtests import Subtests, is_subtest
+from .collectors.warnings import Warnings
 from .models import Run
 from .collectors.outcomes import category, counts as outcome_counts, update as update_outcome
 from .processors.budget import bound_event
@@ -34,6 +35,7 @@ class Reporter:
         self.durations = defaultdict(float)
         self.collection_errors = 0
         self.subtests = Subtests()
+        self.warnings = Warnings(config)
         self.source_groups = defaultdict(int)
         self.collection_failures_seen = set()
         self.limit = config.getoption("context_max_chars")
@@ -147,6 +149,11 @@ class Reporter:
         elif current != "failed" and (report.skipped or report.when == "call"):
             self.outcomes[report.nodeid] = "skipped" if report.skipped else "passed"
 
+    # Pytest and xdist forward filtered warning records through this historic hook.
+    def pytest_warning_recorded(self, warning_message, when, nodeid, location):
+        if self.storage is not None:
+            self.warnings.record(warning_message, when, nodeid)
+
     # Report broken imports and other collection failures independently.
     def pytest_collectreport(self, report):
         if self.storage is None:
@@ -203,7 +210,9 @@ class Reporter:
                 terminal.write_line(failure_text(event))
 
     # Preserve pytest's exit status and distinguish failed tests from failed phases.
+    @pytest.hookimpl(wrapper=True, tryfirst=True)
     def pytest_sessionfinish(self, session, exitstatus):
+        result = yield
         if self.storage is None:
             return
         counts = Counter(self.outcomes.values())
@@ -212,6 +221,7 @@ class Reporter:
             if self.history is not None
             else {}
         )
+        extra.update(self.warnings.summary(self.config.stash[REDACTOR]))
         extra["outcomes"] = outcome_counts(self.categories)
         if any(self.subtests.counts.values()):
             extra["subtests"] = dict(self.subtests.counts)
@@ -233,3 +243,4 @@ class Reporter:
         )
 
         self.storage.finish(self.outcomes, self.durations)
+        return result

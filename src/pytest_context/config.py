@@ -42,6 +42,7 @@ def add_options(parser):
         metavar="FORMAT=DEST",
         help="Repeatable output; DEST is path, stdout, - or stderr",
     )
+    group.addoption("--context-warnings", action="store_true", default=None, help="Include bounded native pytest warnings")
     group.addoption(
         "--context-history",
         metavar="PATH",
@@ -178,6 +179,7 @@ def enabled(config):
                 "context_output",
                 "context_live",
                 "context_history",
+                "context_warnings",
                 "context_include",
                 "context_exclude",
                 "context_max_event_bytes",

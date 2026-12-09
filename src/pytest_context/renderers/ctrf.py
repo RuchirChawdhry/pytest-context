@@ -54,6 +54,7 @@ def render(document):
                     **({"delta": end["delta"]} if "delta" in end else {}),
                     "source_groups": end.get("source_groups", {}),
                     "outcomes": end.get("outcomes", {}),
+                    **{key: end[key] for key in ("warning_count", "warning_categories", "warnings", "warnings_omitted") if key in end},
                     **({"subtests": end["subtests"]} if "subtests" in end else {}),
                 }
             },

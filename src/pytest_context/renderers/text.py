@@ -116,6 +116,10 @@ def summary(document):
         result += "\nSubtests: " + ", ".join(
             f"{count} {status}" for status, count in end["subtests"].items()
         )
+    if end.get("warning_count"):
+        result += f"\nWarnings: {end['warning_count']}"
+        for warning in end.get("warnings", []):
+            result += f"\n  {warning['file']}:{warning['line']} {warning['category']}: {warning['message']}"
     if "delta" in end:
         delta = end["delta"]
         result += "\nHistory: " + ", ".join(
@@ -130,6 +134,8 @@ def success_line(document):
     start, end = document["events"][0], document["events"][-1]
     seconds = max(0, end["timestamp_ms"] - start["timestamp_ms"]) / 1000
     parts = [f"PASS {end['passed']}/{end['collected']} tests"]
+    if end.get("warning_count"):
+        parts.append(f"warnings: {end['warning_count']}")
     if end["skipped"]:
         parts.append(f"{end['skipped']} skipped")
     if "subtests" in end:
