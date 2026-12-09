@@ -24,12 +24,15 @@ class Reporter:
         self.durations = defaultdict(float)
         self.collection_errors = 0
         self.source_groups = defaultdict(int)
+        self.collection_failures_seen = set()
         self.limit = config.getoption("context_max_chars")
         self.assertions = AssertionCapture(self.limit)
         self.calls = CallCapture(config)
 
     # Record run metadata before collection starts.
     def pytest_sessionstart(self, session):
+        if self.storage is None:
+            return
         self.storage.write(self.run.event("run_start", pytest=pytest.__version__, timestamp_ms=time_ns() // 1_000_000))
 
     # Capture real comparison operands without changing pytest's native explanation.
@@ -67,6 +70,8 @@ class Reporter:
 
     # Track test outcomes by node ID, counting teardown failures only once.
     def pytest_runtest_logreport(self, report):
+        if self.storage is None:
+            return
         self.durations[report.nodeid] += report.duration
         if self.history is not None:
             self.phases[(report.nodeid, report.when)] = report.outcome
@@ -79,7 +84,15 @@ class Reporter:
 
     # Report broken imports and other collection failures independently.
     def pytest_collectreport(self, report):
+        if self.storage is None:
+            return
+        if self.history is not None:
+            self.phases[(report.nodeid, "collection")] = report.outcome
         if report.failed:
+            key = (report.nodeid, str(report.longrepr))
+            if key in self.collection_failures_seen:
+                return
+            self.collection_failures_seen.add(key)
             self.collection_errors += 1
             self.failure(report, "collection")
 
@@ -91,6 +104,9 @@ class Reporter:
         self.run.groups[group] = self.run.groups.get(group, 0) + 1
         payload = {"nodeid": report.nodeid, "phase": phase, "fingerprint": group,
                    "first_failure": self.run.failures == 1, "error": error}
+        worker = getattr(report, "worker_id", None)
+        if worker is not None:
+            payload["worker_id"] = worker
         source_group = source_fingerprint(phase, error)
         if source_group:
             payload["source_fingerprint"] = source_group
@@ -108,6 +124,8 @@ class Reporter:
 
     # Preserve pytest's exit status and distinguish failed tests from failed phases.
     def pytest_sessionfinish(self, session, exitstatus):
+        if self.storage is None:
+            return
         counts = Counter(self.outcomes.values())
         extra = {"delta": self.history.finish(self.phases, int(exitstatus))} if self.history is not None else {}
         self.storage.write(self.run.event("run_end", timestamp_ms=time_ns() // 1_000_000, exit_code=int(exitstatus),

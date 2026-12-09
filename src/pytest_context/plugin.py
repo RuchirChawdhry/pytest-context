@@ -21,8 +21,11 @@ def pytest_configure(config):
     apply_verbosity(config)
     if config.getoption("context_max_chars") < 64:
         raise pytest.UsageError("--context-max-chars must be at least 64")
-    if hasattr(config, "workerinput") or config.getoption("numprocesses", default=None) not in (None, 0, "0"):
-        raise pytest.UsageError("pytest-context 0.1 requires a serial run; use -n0")
+    # Workers enrich native TestReports; pytest/xdist serializes their primitive fields.
+    # Only the controller owns files, run identity, history and sequence numbers.
+    if hasattr(config, "workerinput"):
+        config.pluginmanager.register(Reporter(config, None), "context-reporter")
+        return
     targets = outputs(config)
     history = None
     if config.getoption('context_history'):

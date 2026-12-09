@@ -12,7 +12,8 @@ dependencies = ["pytest>=8,<10", "PyYAML>=6,<7", "tomli-w>=1,<2"]
 readme = "README.md"
 
 [project.optional-dependencies]
-test = ["tomli>=2; python_version < '3.11'"]
+parallel = ["pytest-xdist>=3.6,<4"]
+test = ["tomli>=2; python_version < '3.11'", "pytest-xdist>=3.6,<4"]
 
 [project.entry-points.pytest11]
 context = "pytest_context.plugin"

@@ -49,7 +49,12 @@ def error_lines(error):
 # Keep captured evidence attached to its failed phase.
 def detail(event):
     lines = [f'{event["nodeid"]} [{event["phase"]}]',
-             f'Fingerprint: {event["fingerprint"]}', *error_lines(event["error"])]
+             f'Fingerprint: {event["fingerprint"]}']
+    if "source_fingerprint" in event:
+        lines.append(f'Source group: {event["source_fingerprint"]}')
+    if "worker_id" in event:
+        lines.append(f'Worker: {event["worker_id"]}')
+    lines.extend(error_lines(event["error"]))
     for stream in event.get("streams", []):
         lines.extend([stream["section"] + ":", stream["text"].rstrip()])
     return "\n".join(lines)
