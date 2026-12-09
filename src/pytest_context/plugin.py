@@ -11,8 +11,8 @@ from .hooks import Reporter
 from .processors.delta import History
 from .processors.redaction import Redactor
 from .profiles import apply_profiles, register_ini
-from .storage import Storage
 from .state import REDACTOR, REPORTER
+from .storage import Storage
 
 
 # Expose the opt-in flags through pytest's normal CLI.

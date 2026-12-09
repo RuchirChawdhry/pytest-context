@@ -24,7 +24,7 @@ def error_lines(error):
         lines.append(f"  Exception group member {index}:")
         lines.extend("    " + line for line in error_lines(child))
     if error.get("exceptions_omitted"):
-        lines.append(f'  Omitted group members: {error["exceptions_omitted"]}')
+        lines.append(f"  Omitted group members: {error['exceptions_omitted']}")
     for comp in error.get("assertion", {}).get("comparisons", []):
         lines.append(f"  Comparison: {comp['operator']}")
         lines.append(f"    Left ({comp['left']['type']}): {comp['left']['repr']}")

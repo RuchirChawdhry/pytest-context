@@ -28,7 +28,9 @@ def exception_record(exc, config, seen=None, hidden=(), depth=0):
     }
     notes = getattr(exc, "__notes__", ())
     if isinstance(notes, (list, tuple)):
-        record["notes"] = [clip(note, limit) for note in islice(notes, 8) if type(note) is str]
+        record["notes"] = [
+            clip(note, limit) for note in islice(notes, 8) if type(note) is str
+        ]
         if not record["notes"]:
             record.pop("notes")
     if isinstance(exc, BaseExceptionGroup):
@@ -43,7 +45,12 @@ def exception_record(exc, config, seen=None, hidden=(), depth=0):
         if len(children) < len(exc.exceptions):
             record["exceptions_omitted"] = len(exc.exceptions) - len(children)
     previous = exc.__cause__ or (None if exc.__suppress_context__ else exc.__context__)
-    if previous is not None and id(previous) not in seen and depth < 3 and len(seen) < 24:
+    if (
+        previous is not None
+        and id(previous) not in seen
+        and depth < 3
+        and len(seen) < 24
+    ):
         record["cause" if exc.__cause__ is not None else "context"] = exception_record(
             previous, config, seen, depth=depth + 1
         )
