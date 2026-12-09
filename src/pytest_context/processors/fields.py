@@ -36,7 +36,7 @@ def parse_fields(value):
     if value is None:
         return None
     if not isinstance(value, str):
-        raise ValueError("diagnostic fields must be comma-separated")
+        raise ValueError("diagnostic fields must be comma-separated")  # noqa: TRY004 - preserve configuration error contract
     result = {ALIASES.get(s.strip(), s.strip()) for s in value.split(",")}
     unknown = result - FIELDS
     if unknown:

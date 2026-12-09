@@ -34,7 +34,10 @@ def test_fixture(broken):
 
 def test_group():
     error = ValueError("first")
-    error.add_note("note")
+    if hasattr(error, "add_note"):
+        error.add_note("note")
+    else:
+        error.__notes__ = ["note"]
     raise ExceptionGroup("batch", [error, TypeError("second")])
 
 @pytest.mark.xfail(reason="expected")
@@ -87,6 +90,7 @@ def run_suite(path, *flags, fixed=False):
         env=env,
         text=True,
         capture_output=True,
+        check=False,
         timeout=90,
     )
     assert result.returncode in (0, 1), result.stdout + result.stderr

@@ -23,7 +23,7 @@ class Warnings:
             return
         try:
             message = clip(str(warning_message.message), self.limit)
-        except Exception:
+        except Exception:  # noqa: BLE001 - user-defined exception formatting can fail
             message = "[warning message unavailable]"
         filename = warning_message.filename
         file = relative(filename, self.config.rootpath.resolve()) or Path(filename).name

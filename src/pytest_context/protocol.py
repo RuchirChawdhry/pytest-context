@@ -30,7 +30,6 @@ def invalid_constant(value):
 
 # Never guess or repair a malformed complete JSON record; report its line number.
 def scan(path, emit=None, check=None):
-    source = nullcontext(sys.stdin) if path == "-" else open(path, encoding="utf-8")
     result = {"records": 0, "complete": False, "partial_line": False, "errors": []}
     run_id = None
     last = 0
@@ -40,17 +39,18 @@ def scan(path, emit=None, check=None):
         if len(result["errors"]) < 16:
             result["errors"].append({"line": line, "message": message})
 
-    with source as handle:
+    with (nullcontext(sys.stdin) if path == "-" else open(path, encoding="utf-8")) as handle:
         for line_number, line in enumerate(handle, 1):
             if not line.endswith("\n"):
                 result["partial_line"] = True
                 break
             try:
                 event = json.loads(line, parse_constant=invalid_constant)
-                if not isinstance(event, dict):
-                    raise ValueError("event is not an object")
             except ValueError:
                 problem(line_number, "invalid JSON event")
+                continue
+            if not isinstance(event, dict):
+                problem(line_number, "event is not an object")
                 continue
             if check is not None:
                 error = next(check.iter_errors(event), None)

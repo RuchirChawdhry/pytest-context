@@ -35,6 +35,7 @@ def run_suite(tmp_path, *flags):
         cwd=tmp_path,
         env=env,
         capture_output=True,
+        check=False,
         text=True,
         timeout=45,
     )
