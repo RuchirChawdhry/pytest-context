@@ -24,5 +24,15 @@ def exception_record(exc, config, seen=None):
 def report_error(report, limit):
     crash = getattr(report.longrepr, "reprcrash", None)
     message = str(crash.message) if crash else str(report.longrepr)
-    return {"type": "CollectionError" if not hasattr(report, "when") else "ReportError",
-            "message": clip(message, limit), "frames": []}
+    kind = "CollectionError" if not hasattr(report, "when") else "ReportError"
+    prefix, separator, _ = message.partition(":")
+    if separator and prefix.isidentifier():
+        kind = prefix
+    locations = []
+    if crash and crash.path:
+        from pathlib import Path
+        from .frames import relative
+        # Preserve the crash location without disclosing external absolute paths.
+        locations.append({"file": relative(crash.path, Path.cwd().resolve()) or Path(crash.path).name,
+                          "line": crash.lineno, "function": "<unknown>"})
+    return {"type": kind, "message": clip(message, limit), "frames": locations}

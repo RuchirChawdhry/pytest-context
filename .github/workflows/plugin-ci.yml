@@ -25,3 +25,4 @@ jobs:
       - run: python -m pip install -e . "pytest==${{ matrix.pytest }}.*"
       - run: python -m pytest -q
       - run: pytest-context --help
+      - run: python benchmarks/run.py --reporter pytest-context --current-env

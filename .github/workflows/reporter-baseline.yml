@@ -4,6 +4,8 @@ on:
   push:
     paths:
       - 'benchmarks/**'
+      - 'src/pytest_context/**'
+      - 'pyproject.toml'
       - '.github/workflows/reporter-baseline.yml'
 permissions:
   contents: read
@@ -13,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        reporter: [pytest, pytest-compact, pytest-json-ctrf, pytest-json-report, pytest-reportlog, pytest-receptor, pytest-agent-digest, pytest-instafail]
+        reporter: [pytest, pytest-compact, pytest-json-ctrf, pytest-json-report, pytest-reportlog, pytest-receptor, pytest-agent-digest, pytest-instafail, pytest-context]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

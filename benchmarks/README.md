@@ -41,3 +41,9 @@ Capture real terminal output and report files from the runs, not mockups. Use th
 - https://www.uibcdf.org/pytest-receptor/usage.html
 - https://callowayproject.github.io/pytest-agent-digest/reference/options/
 - https://pypi.org/project/pytest-instafail/
+
+## Compare the local plugin
+
+    python benchmarks/run.py --reporter pytest-context
+
+The runner installs pytest-context from the local checkout, never from PyPI. Use --current-env after editable installation to avoid environment creation. The plugin is evaluated on the same four scenarios and its JSONL artifact is retained.
