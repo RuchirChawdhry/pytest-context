@@ -131,7 +131,9 @@ class Reporter:
                 )
                 if assertion is not None:
                     report.context_error["assertion"] = assertion
-                if self.config.getoption("context_mocks") and isinstance(exc, AssertionError):
+                if self.config.getoption("context_mocks") and isinstance(
+                    exc, AssertionError
+                ):
                     mock = mock_evidence(exc, self.limit)
                     if mock:
                         report.context_error["mock"] = mock

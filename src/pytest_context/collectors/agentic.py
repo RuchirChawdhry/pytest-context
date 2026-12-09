@@ -7,7 +7,13 @@ from pathlib import Path
 from .assertions import operand
 
 _SECRET_NAMES = (
-    "password", "secret", "token", "credential", "key", "authorization", "cookie",
+    "password",
+    "secret",
+    "token",
+    "credential",
+    "key",
+    "authorization",
+    "cookie",
 )
 
 
@@ -177,7 +183,9 @@ def mock_evidence(exc, limit):
     while tb is not None:
         frame = tb.tb_frame
         tb = tb.tb_next
-        if frame.f_globals.get("__name__") != "unittest.mock" or not frame.f_code.co_name.startswith("assert_"):
+        if frame.f_globals.get(
+            "__name__"
+        ) != "unittest.mock" or not frame.f_code.co_name.startswith("assert_"):
             continue
         local = frame.f_locals
         mock = local.get("self")
