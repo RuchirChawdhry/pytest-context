@@ -81,7 +81,9 @@ def measure(path, mode, count, failures, env):
         "test_workload.py",
     ]
     start = time.perf_counter_ns()
-    proc = subprocess.run(command, cwd=path, env=env, capture_output=True, check=False, timeout=180)
+    proc = subprocess.run(
+        command, cwd=path, env=env, capture_output=True, check=False, timeout=180
+    )
     elapsed = (time.perf_counter_ns() - start) / 1e6
     expected = int(failures > 0)
     if proc.returncode != expected or not result.exists():

@@ -39,7 +39,9 @@ def scan(path, emit=None, check=None):
         if len(result["errors"]) < 16:
             result["errors"].append({"line": line, "message": message})
 
-    with (nullcontext(sys.stdin) if path == "-" else open(path, encoding="utf-8")) as handle:
+    with (
+        nullcontext(sys.stdin) if path == "-" else open(path, encoding="utf-8")
+    ) as handle:
         for line_number, line in enumerate(handle, 1):
             if not line.endswith("\n"):
                 result["partial_line"] = True

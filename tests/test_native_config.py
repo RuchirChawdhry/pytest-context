@@ -33,7 +33,13 @@ def test_native_configuration(tmp_path, filename, header):
         env.pop(key, None)
     command = [sys.executable, "-m", "pytest", "-p", "pytest_context.plugin", "-q"]
     result = subprocess.run(
-        command, cwd=tmp_path, env=env, capture_output=True, check=False, text=True, timeout=30
+        command,
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        check=False,
+        text=True,
+        timeout=30,
     )
     assert result.returncode == 1, result.stdout + result.stderr
     event = next(
