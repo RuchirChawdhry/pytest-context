@@ -206,8 +206,12 @@ def approx_evidence(left, right, limit):
     else:
         return None
     expected = approx.expected
-    result = {"side": side, "expected": operand(expected, limit),
-              "actual": operand(actual, limit), "nan_ok": bool(approx.nan_ok)}
+    result = {
+        "side": side,
+        "expected": operand(expected, limit),
+        "actual": operand(actual, limit),
+        "nan_ok": bool(approx.nan_ok),
+    }
     for name in ("rel", "abs"):
         value = getattr(approx, name, None)
         if value is not None:
@@ -216,7 +220,11 @@ def approx_evidence(left, right, limit):
         try:
             difference = abs(actual - expected)
             if math.isfinite(difference):
-                result["absolute_difference"] = difference if type(difference) is float or difference < 2**63 else float(difference)
+                result["absolute_difference"] = (
+                    difference
+                    if type(difference) is float or difference < 2**63
+                    else float(difference)
+                )
             if expected != 0:
                 relative = difference / abs(expected)
                 if math.isfinite(relative):

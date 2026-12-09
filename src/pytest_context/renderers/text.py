@@ -41,12 +41,16 @@ def error_lines(error):
         lines.append(f"    Right ({comp['right']['type']}): {comp['right']['repr']}")
         if "approx" in comp:
             approx = comp["approx"]
-            lines.append(f"    Approx expected: {approx['expected']['repr']}; actual: {approx['actual']['repr']}")
+            lines.append(
+                f"    Approx expected: {approx['expected']['repr']}; actual: {approx['actual']['repr']}"
+            )
             for name in ("rel", "abs"):
                 if name in approx:
                     lines.append(f"    {name} tolerance: {approx[name]['repr']}")
             if "absolute_difference" in approx:
-                lines.append(f"    Absolute difference: {approx['absolute_difference']}")
+                lines.append(
+                    f"    Absolute difference: {approx['absolute_difference']}"
+                )
         for change in comp.get("differences", []):
             location = change.get("key", {}).get("repr", str(change.get("index", "")))
             left = change.get("left", {}).get(
@@ -113,7 +117,9 @@ def summary(document):
         f"{end['failure_events']} failure events; exit {end['exit_code']}"
     )
     if end.get("outcomes"):
-        result += "\nOutcomes: " + ", ".join(f"{count} {status}" for status, count in sorted(end["outcomes"].items()))
+        result += "\nOutcomes: " + ", ".join(
+            f"{count} {status}" for status, count in sorted(end["outcomes"].items())
+        )
     if "subtests" in end:
         result += "\nSubtests: " + ", ".join(
             f"{count} {status}" for status, count in end["subtests"].items()
@@ -141,8 +147,16 @@ def success_line(document):
     start, end = document["events"][0], document["events"][-1]
     seconds = max(0, end["timestamp_ms"] - start["timestamp_ms"]) / 1000
     parts = [f"PASS {end['passed']}/{end['collected']} tests"]
-    if any(status not in ("passed", "failed", "skipped") for status in end.get("outcomes", {})):
-        parts.append("outcomes: " + ", ".join(f"{count} {status}" for status, count in sorted(end["outcomes"].items())))
+    if any(
+        status not in ("passed", "failed", "skipped")
+        for status in end.get("outcomes", {})
+    ):
+        parts.append(
+            "outcomes: "
+            + ", ".join(
+                f"{count} {status}" for status, count in sorted(end["outcomes"].items())
+            )
+        )
     if end.get("warning_count"):
         parts.append(f"warnings: {end['warning_count']}")
     if end["skipped"]:
@@ -170,7 +184,12 @@ def success_line(document):
 # Provide a complete text report with no native pytest progress noise.
 def render(document):
     end = document["events"][-1]
-    if end["exit_code"] == 0 and end["failure_events"] == 0 and not end.get("warnings") and not any(event["event"] == "inventory" for event in document["events"]):
+    if (
+        end["exit_code"] == 0
+        and end["failure_events"] == 0
+        and not end.get("warnings")
+        and not any(event["event"] == "inventory" for event in document["events"])
+    ):
         return success_line(document) + "\n"
     blocks = [detail(e) for e in document["events"] if e["event"] == "failure"]
     return "\n\n".join(["pytest-context", *blocks, summary(document)]) + "\n"

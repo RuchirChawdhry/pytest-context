@@ -10,18 +10,20 @@ from .collectors.calls import CallCapture
 from .collectors.exceptions import from_exception_info, report_error
 from .collectors.fixtures import fixture_context, fixture_definition
 from .collectors.inventory import batches
+from .collectors.outcomes import category
+from .collectors.outcomes import counts as outcome_counts
+from .collectors.outcomes import update as update_outcome
 from .collectors.parameters import parameters
 from .collectors.streams import streams
 from .collectors.subtests import Subtests, is_subtest
 from .collectors.warnings import Warnings
 from .models import Run
-from .collectors.outcomes import category, counts as outcome_counts, update as update_outcome
 from .processors.budget import bound_event
 from .processors.fields import project
 from .processors.fingerprints import fingerprint, source_fingerprint
 from .renderers.text import failure_text
-from .state import FIELDS, REDACTOR, FIXTURE_FAILURES
-from .transport import encode, decode
+from .state import FIELDS, FIXTURE_FAILURES, REDACTOR
+from .transport import decode, encode
 
 
 class Reporter:
@@ -83,7 +85,11 @@ class Reporter:
             if self.active_item is not None:
                 failures = self.active_item.stash[FIXTURE_FAILURES]
                 if len(failures) < 8:
-                    failures.append(fixture_definition(fixturedef, self.config.rootpath.resolve(), self.limit))
+                    failures.append(
+                        fixture_definition(
+                            fixturedef, self.config.rootpath.resolve(), self.limit
+                        )
+                    )
             raise
 
     # Observe returned project calls without replacing pytest's test execution.
@@ -100,7 +106,9 @@ class Reporter:
             if report.failed and call.excinfo is not None:
                 exc = call.excinfo.value
                 report.context_error = from_exception_info(call.excinfo, self.config)
-                fixture_info = fixture_context(item, item.stash.get(FIXTURE_FAILURES, []), self.limit)
+                fixture_info = fixture_context(
+                    item, item.stash.get(FIXTURE_FAILURES, []), self.limit
+                )
                 if fixture_info["requested"] or fixture_info.get("setup_failures"):
                     report.context_error["fixtures"] = fixture_info
                 param = parameters(item, self.config)
@@ -154,7 +162,9 @@ class Reporter:
             self.phases[(report.nodeid, report.when)] = (
                 "passed" if aggregate else report.outcome
             )
-        update_outcome(self.categories, report.nodeid, "failed" if aggregate else native_category)
+        update_outcome(
+            self.categories, report.nodeid, "failed" if aggregate else native_category
+        )
         if aggregate:
             self.outcomes[report.nodeid] = "failed"
             return
@@ -176,7 +186,11 @@ class Reporter:
 
     # Emit selected inventory only on explicit request and only once per run.
     def write_inventory(self, nodeids, deselected=None):
-        if self.storage is None or self.inventory_written or not self.config.getoption("context_inventory"):
+        if (
+            self.storage is None
+            or self.inventory_written
+            or not self.config.getoption("context_inventory")
+        ):
             return
         self.inventory_written = True
         for batch in batches(nodeids, deselected):
@@ -187,7 +201,9 @@ class Reporter:
         if self.config.getoption("numprocesses", default=None) not in (None, 0, "0"):
             return
         if self.storage is not None and self.config.getoption("context_inventory"):
-            self.write_inventory([item.nodeid for item in session.items], self.deselected)
+            self.write_inventory(
+                [item.nodeid for item in session.items], self.deselected
+            )
 
     # xdist reports the ordered collection from each worker; publish once.
     @pytest.hookimpl(optionalhook=True)

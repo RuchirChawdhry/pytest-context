@@ -1,4 +1,5 @@
 """Read collected parametrization, never regenerate parameter sets."""
+
 from itertools import islice
 
 from ..processors.budget import clip
@@ -11,11 +12,25 @@ def parameters(item, config):
     if callspec is None:
         return None
     limit = config.getoption("context_max_chars")
-    result = {"id": clip(callspec.id, limit), "names": list(islice(callspec.params, 24))}
+    result = {
+        "id": clip(callspec.id, limit),
+        "names": list(islice(callspec.params, 24)),
+    }
     if config.getoption("context_args"):
         result["values"] = {}
         for name, value in islice(callspec.params.items(), 24):
-            if any(word in name.lower() for word in ("password", "secret", "token", "credential", "key", "authorization", "cookie")):
+            if any(
+                word in name.lower()
+                for word in (
+                    "password",
+                    "secret",
+                    "token",
+                    "credential",
+                    "key",
+                    "authorization",
+                    "cookie",
+                )
+            ):
                 result["values"][name] = {"repr": "[redacted]"}
             else:
                 result["values"][name] = operand(value, min(limit, 300))

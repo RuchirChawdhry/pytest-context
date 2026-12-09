@@ -1,4 +1,5 @@
 """Focused real-pytest smoke tests for v0.3 native extensions."""
+
 import json
 import os
 import subprocess
@@ -59,16 +60,34 @@ def test_ok():
 
 # Keep pytest itself responsible for execution, capture and exit status.
 def run_suite(path, *flags, fixed=False):
-    env = dict(os.environ, PYTEST_DISABLE_PLUGIN_AUTOLOAD="1", PYTHONPATH=str(ROOT / "src"))
+    env = dict(
+        os.environ, PYTEST_DISABLE_PLUGIN_AUTOLOAD="1", PYTHONPATH=str(ROOT / "src")
+    )
     for key in ("PYTEST_ADDOPTS", "PYTEST_PLUGINS", "FIXED"):
         env.pop(key, None)
     if fixed:
         env["FIXED"] = "1"
     result = subprocess.run(
-        [sys.executable, "-m", "pytest", "-p", "pytest_context.plugin",
-         "--context", "--context-args", "--context-cache-history", "--context-warnings",
-         "--context-inventory", "--context-verbosity", "minimal", *flags],
-        cwd=path, env=env, text=True, capture_output=True, timeout=90,
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "-p",
+            "pytest_context.plugin",
+            "--context",
+            "--context-args",
+            "--context-cache-history",
+            "--context-warnings",
+            "--context-inventory",
+            "--context-verbosity",
+            "minimal",
+            *flags,
+        ],
+        cwd=path,
+        env=env,
+        text=True,
+        capture_output=True,
+        timeout=90,
     )
     assert result.returncode in (0, 1), result.stdout + result.stderr
     return result.returncode, [json.loads(line) for line in result.stdout.splitlines()]
@@ -83,7 +102,9 @@ def test_native_diagnostics(tmp_path, parallel):
     flags = ["-p", "xdist.plugin", "-n", "2"] if parallel else []
     code, events = run_suite(tmp_path, *flags)
     assert code == 1
-    failures = {e["nodeid"].split("::")[-1]: e for e in events if e["event"] == "failure"}
+    failures = {
+        e["nodeid"].split("::")[-1]: e for e in events if e["event"] == "failure"
+    }
     assert len(failures) == 4, events
     measurement = failures["test_measure[measurement]"]["error"]
     assert measurement["parameters"]["values"]["actual"]["value"] == 3.0
@@ -94,7 +115,10 @@ def test_native_diagnostics(tmp_path, parallel):
     fixture = failures["test_fixture"]["error"]["fixtures"]
     assert fixture["setup_failures"][0]["name"] == "broken"
     group = failures["test_group"]["error"]
-    assert [child["type"] for child in group["exceptions"]] == ["ValueError", "TypeError"]
+    assert [child["type"] for child in group["exceptions"]] == [
+        "ValueError",
+        "TypeError",
+    ]
     assert group["exceptions"][0]["notes"] == ["note"]
     end = events[-1]
     assert end["outcomes"]["xfailed"] == 1

@@ -29,7 +29,11 @@ class History:
     # Read the prior baseline before opening any report destination.
     def __init__(self, path):
         self.path = Path(path)
-        doc = json.loads(self.path.read_text(encoding="utf-8")) if self.path.exists() else {"schema": 1, "failures": []}
+        doc = (
+            json.loads(self.path.read_text(encoding="utf-8"))
+            if self.path.exists()
+            else {"schema": 1, "failures": []}
+        )
         self.load(doc)
 
     # Reuse the same schema and delta semantics for either history backend.

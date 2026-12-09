@@ -1,4 +1,5 @@
 """Use warnings already filtered and captured by native pytest."""
+
 from collections import Counter
 from pathlib import Path
 
@@ -26,15 +27,28 @@ class Warnings:
             message = "[warning message unavailable]"
         filename = warning_message.filename
         file = relative(filename, self.config.rootpath.resolve()) or Path(filename).name
-        self.details.append({"category": category, "message": message, "when": when,
-                             "nodeid": nodeid, "file": file, "line": warning_message.lineno})
+        self.details.append(
+            {
+                "category": category,
+                "message": message,
+                "when": when,
+                "nodeid": nodeid,
+                "file": file,
+                "line": warning_message.lineno,
+            }
+        )
 
     # Summarize separately from failure events so first-failure queries stay unchanged.
     def summary(self, redactor):
         if not self.counts:
             return {}
-        result = {"warning_count": sum(self.counts.values()), "warning_categories": dict(self.counts)}
+        result = {
+            "warning_count": sum(self.counts.values()),
+            "warning_categories": dict(self.counts),
+        }
         if self.config.getoption("context_warnings"):
-            result["warnings"] = redactor.clean(self.details) if redactor is not None else self.details
+            result["warnings"] = (
+                redactor.clean(self.details) if redactor is not None else self.details
+            )
             result["warnings_omitted"] = result["warning_count"] - len(self.details)
         return result

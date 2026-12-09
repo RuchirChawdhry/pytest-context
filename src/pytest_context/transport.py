@@ -1,4 +1,5 @@
 """Add a versioned evidence envelope to pytest's own report serialization."""
+
 KEY = "_pytest_context"
 VERSION = 1
 
@@ -17,7 +18,11 @@ def encode(report, data):
 # Restore our fields after native pytest reconstructs the original report type.
 def decode(report, data):
     envelope = data.get(KEY)
-    if report is not None and isinstance(envelope, dict) and envelope.get("version") == VERSION:
+    if (
+        report is not None
+        and isinstance(envelope, dict)
+        and envelope.get("version") == VERSION
+    ):
         error = envelope.get("error")
         if isinstance(error, dict):
             report.context_error = error

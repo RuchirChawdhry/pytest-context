@@ -59,10 +59,14 @@ def pytest_configure(config):
     history = None
     if config.getoption("context_cache_history"):
         if config.getoption("context_history"):
-            raise pytest.UsageError("choose either --context-history or --context-cache-history")
+            raise pytest.UsageError(
+                "choose either --context-history or --context-cache-history"
+            )
         cache = getattr(config, "cache", None)
         if cache is None:
-            raise pytest.UsageError("--context-cache-history requires pytest cacheprovider")
+            raise pytest.UsageError(
+                "--context-cache-history requires pytest cacheprovider"
+            )
         try:
             history = CacheHistory(cache)
         except (ValueError, KeyError, TypeError, AttributeError) as exc:
