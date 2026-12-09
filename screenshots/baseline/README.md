@@ -220,7 +220,7 @@ Remaining pages: [Page 2](pytest-context-markdown/failure-02.png) · [Page 3](py
 - The default pytest-context row is JSONL; native pytest progress plus immediate live failure messages is a separate row.
 - XTerm/Xvfb replays actual captured stdout and stderr at 120 columns. Commands use portable display paths; exact argv, cwd, exit codes and versions are in the raw artifacts.
 - Long lines and reports are paginated for display; raw report files and transcripts are unchanged. Separate stdout/stderr streams do not establish live interleaving or latency.
-- [CI run and raw artifacts](https://github.com/RuchirChawdhry/pytest-context/actions/runs/48402215726)
+- [CI run and raw artifacts](https://github.com/RuchirChawdhry/pytest-context/actions/runs/48402927461)
 
 ## Reproduce
 
