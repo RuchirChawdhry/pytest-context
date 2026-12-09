@@ -15,6 +15,7 @@ def test_assertion_diagnostics(tmp_path):
         "def test_scalar():\n    actual = 5\n    assert actual == 6\n"
         "def test_mapping():\n    assert {'enabled': False} == {'enabled': True}\n"
         "def test_sequence():\n    assert [1, 2] == [1, 3]\n"
+        "def test_message():\n    assert 4 == 5, 'message'\n"
         "def test_plain():\n    raise AssertionError('explicit failure')\n"
         "def test_custom():\n"
         "    class Item:\n"
@@ -39,6 +40,7 @@ def test_assertion_diagnostics(tmp_path):
     events = [json.loads(line) for line in result.stdout.splitlines()]
     assertions = {e["nodeid"].rsplit("::", 1)[1]: e["error"]["assertion"]
                   for e in events if e["event"] == "failure"}
+    assert assertions["test_message"]["comparisons"][0]["left"]["value"] == 4
     scalar = assertions["test_scalar"]["comparisons"][0]
     assert scalar["operator"] == "=="
     assert scalar["left"]["value"] == 5 and scalar["right"]["value"] == 6

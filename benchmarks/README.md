@@ -47,3 +47,10 @@ Capture real terminal output and report files from the runs, not mockups. Use th
     uv run --python 3.13 python benchmarks/run.py --reporter pytest-context
 
 The runner installs pytest-context from the local checkout, never from PyPI. Use --current-env after editable installation to avoid environment creation. The plugin is evaluated on the same four scenarios and its JSONL artifact is retained.
+
+
+## Native pytest overhead
+
+    uv run --no-sync python benchmarks/overhead.py --tests 100 --repeats 5
+
+Linux only for peak RSS. Compare identical serial workloads with native pytest, the loaded but disabled plugin, minimal, standard, full and argument capture. Run one warmup and five measured rounds in seeded randomized order for passing, 10% failing and 100% failing scenarios. Capture wall time, pytest time, peak RSS, terminal and report sizes; verify report counts. Medians and paired differences use the native run from the same round. CI runs the benchmark on pytest 8 and 9 after compatibility tests pass, publishing JSON samples and Markdown summaries. No token-efficiency comparisons.

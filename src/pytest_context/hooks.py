@@ -2,7 +2,7 @@
 from collections import Counter, defaultdict
 from time import time_ns
 import pytest
-from .collectors.assertions import AssertionCapture
+from .collectors.assertions import AssertionCapture, assertion_site
 from .collectors.calls import CallCapture
 from .collectors.exceptions import exception_record, report_error
 from .collectors.streams import streams
@@ -40,8 +40,9 @@ class Reporter:
     # Capture real comparison operands without changing pytest's native explanation.
     @pytest.hookimpl(wrapper=True, tryfirst=True)
     def pytest_assertrepr_compare(self, op, left, right):
+        site = assertion_site()
         explanations = yield
-        self.assertions.observe(op, left, right, explanations)
+        self.assertions.observe(op, left, right, explanations, site)
         return explanations
 
     # Observe returned project calls without replacing pytest's test execution.
@@ -67,7 +68,7 @@ class Reporter:
         finally:
             self.assertions.clear()
             if report.when == "call":
-                self.calls.recent.clear()
+                self.calls.clear()
         return report
 
     # Track test outcomes by node ID, counting teardown failures only once.
