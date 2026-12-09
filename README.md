@@ -55,7 +55,7 @@ Output flags implicitly enable the plugin. Without a destination, reports go to 
 
 ## Scope
 
-Stronger redaction and additional outcome/schema validation remain future work. General benchmarks cover elapsed time, memory, report size and correctness. Agent orchestration/integration and comparative token-efficiency benchmarking are explicitly out of scope. Existing baseline comparisons are retained as development fixtures, not a token-efficiency project.
+Additional outcome/schema validation and stronger secret-detection coverage remain future work. General benchmarks cover elapsed time, memory, report size and correctness. Agent orchestration/integration and comparative token-efficiency benchmarking are explicitly out of scope. Existing baseline comparisons are retained as development fixtures, not a token-efficiency project.
 
 ## Structured assertions
 
@@ -82,3 +82,15 @@ uv run pytest -n 2 --context-output jsonl=stdout
 
 
 Runtime overhead: see [benchmark instructions](benchmarks/README.md#native-pytest-overhead). CI publishes measurements for pytest 8 and 9 after compatibility checks pass.
+
+## Report controls and queries
+
+```sh
+uv run pytest --context --context-include assertion,source,related_calls
+uv run pytest --context --context-exclude stdout,stderr,locals
+uv run pytest --context --context-max-event-bytes 8000 --context-redact
+uv run pytest-context failures --file results.jsonl --type TypeError --limit 3
+uv run pytest-context failures --file results.jsonl --fields assertion,source --format yaml
+```
+
+Use native pytest options for execution, selection, capture and terminal output. Named report profiles in `[tool.pytest-context.profiles.NAME]` are activated with `--context-profile NAME`. Use pytest's existing `addopts` for ordinary defaults. The event budget measures compact JSONL bytes, records truncation and never drops failures; mandatory identity can exceed an impossible cap. Redaction is best-effort and does not sanitize native pytest output, node IDs or history identities. See the [report controls guide](https://github.com/RuchirChawdhry/pytest-context/wiki/Report-Controls).

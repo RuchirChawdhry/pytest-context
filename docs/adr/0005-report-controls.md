@@ -1,0 +1,3 @@
+# ADR 0005 — Export controls, not a second pytest
+
+Accepted. Reuse pytest selection, capture, assertion, cache, terminal and configuration functionality. Export-specific projection, named report profiles, report queries, serialized byte limits and redaction operate on the canonical event model. Retain mandatory identity and failure location; never drop failures to fit a budget. Reuse existing serializers and native JSONL streaming. Redaction runs before budget and rendering, is best-effort and does not change pytest native output. Python 3.10 uses tomli for TOML profiles. Query inputs remain JSONL. See wiki/Report-Controls.md for limitations.
