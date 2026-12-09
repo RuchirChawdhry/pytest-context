@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pytest-context"
+version = "0.1.0"
+description = "Failure-first, agent-oriented pytest diagnostics"
+requires-python = ">=3.10"
+dependencies = ["pytest>=8,<10", "PyYAML>=6,<7", "tomli-w>=1,<2"]
+
+readme = "README.md"
+
+[project.optional-dependencies]
+test = ["tomli>=2; python_version < '3.11'"]
+
+[project.entry-points.pytest11]
+context = "pytest_context.plugin"
+
+[project.scripts]
+pytest-context = "pytest_context.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

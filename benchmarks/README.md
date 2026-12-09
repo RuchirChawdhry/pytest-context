@@ -25,7 +25,7 @@ The harness exits 0 only when all requested runs have the expected pytest exit c
 - pytest-json-ctrf, pytest-json-report, pytest-reportlog.
 - pytest-receptor (llm), pytest-agent-digest (terminal and file), pytest-instafail.
 
-Record stdout, stderr, the unmodified reports, commands, exit codes, wall time and byte counts. The time includes subprocess startup; it is not a controlled overhead benchmark. Token counts must use the same actual tokenizer/model for all outputs; bytes are not tokens. Compare terminal output and report payload separately and also the exact input an agent would receive. Assess exception location/type, assertion details, printed production-function output, logging, repeated failures, fixture errors, collection errors, and time to first visible failure. First-failure timing, token counts and semantic report checks are not yet automated.
+Record stdout, stderr, the unmodified reports, commands, exit codes, wall time and byte counts. The time includes subprocess startup; it is not a controlled overhead benchmark. Compare terminal output and report payload separately and also the exact input an agent would receive. Assess exception location/type, assertion details, printed production-function output, logging, repeated failures, fixture errors, collection errors, and time to first visible failure. First-failure timing and semantic report checks are not yet automated. General benchmarks focus on runtime, memory, report size and correctness; comparative token-efficiency is out of scope.
 
 ## Screenshots
 
@@ -41,3 +41,9 @@ Capture real terminal output and report files from the runs, not mockups. Use th
 - https://www.uibcdf.org/pytest-receptor/usage.html
 - https://callowayproject.github.io/pytest-agent-digest/reference/options/
 - https://pypi.org/project/pytest-instafail/
+
+## Compare the local plugin
+
+    python benchmarks/run.py --reporter pytest-context
+
+The runner installs pytest-context from the local checkout, never from PyPI. Use --current-env after editable installation to avoid environment creation. The plugin is evaluated on the same four scenarios and its JSONL artifact is retained.

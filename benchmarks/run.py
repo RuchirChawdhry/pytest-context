@@ -21,6 +21,7 @@ REPORTERS = {
     "pytest-reportlog": ("pytest-reportlog", ["--report-log={out}/report.jsonl"]),
     "pytest-receptor": ("pytest-receptor", ["--receptor=llm"]),
     "pytest-agent-digest": ("pytest-agent-digest", ["--agent-digest=term", "--agent-digest=file", "--agent-digest-file={out}/report.md"]),
+    "pytest-context": ("pytest-context", ["-q", "--tb=no", "--context", "--context-live", "--context-file={out}/report.jsonl"]),
     "pytest-instafail": ("pytest-instafail", ["--instafail"]),
 }
 SCENARIOS = {
@@ -53,7 +54,9 @@ def prepare(name, package, work, env, current):
         venv.EnvBuilder(with_pip=True).create(target)
     python = target / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     command = [str(python), "-m", "pip", "install", "pytest>=9,<10"]
-    if package:
+    if package == "pytest-context":
+        command.append(str(ROOT.parent))
+    elif package:
         command.append(package)
     result, _ = execute(command, ROOT, env)
     (work / name / "install.log").write_bytes(result.stdout + result.stderr)

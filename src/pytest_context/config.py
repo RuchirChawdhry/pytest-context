@@ -1,0 +1,59 @@
+"""Select report formats and destinations independently."""
+from pathlib import Path
+import pytest
+
+FORMATS = {"json": "json", "json-ctrf": "ctrf.json", "yaml": "yaml",
+           "jsonl": "jsonl", "toml": "toml", "text": "txt", "markdown": "md"}
+ALIASES = {"ctrf": "json-ctrf", "yml": "yaml", "txt": "text", "md": "markdown"}
+
+
+# Preserve existing flags and expose repeatable format/destination pairs.
+def add_options(parser):
+    group = parser.getgroup("context")
+    group.addoption("--context", action="store_true", help="Write agent failure context")
+    group.addoption("--context-format", default=None, help="Report format: " + ", ".join(FORMATS))
+    group.addoption("--context-file", default=None, help="Output path, stdout or stderr")
+    group.addoption("--context-output", action="append", default=[], metavar="FORMAT=DEST",
+                    help="Repeatable output; DEST is path, stdout or stderr")
+    group.addoption("--context-live", action="store_true", help="Show compact failures immediately")
+    group.addoption("--context-no-source", action="store_true", help="Exclude function source")
+    group.addoption("--context-no-streams", action="store_true", help="Exclude captured output")
+    group.addoption("--context-locals", action="store_true", help="Include bounded local scalar values (sensitive)")
+    group.addoption("--context-max-chars", type=int, default=4000, help="Maximum characters per text field")
+
+
+# Normalize aliases and reject overlapping destinations before opening files.
+def outputs(config):
+    explicit = config.getoption("context_output")
+    fmt = config.getoption("context_format")
+    dest = config.getoption("context_file")
+    if explicit and (fmt is not None or dest is not None):
+        raise pytest.UsageError("use --context-output or --context-format/--context-file, not both")
+    pairs = []
+    for value in explicit:
+        name, sep, target = value.partition("=")
+        if not sep or not target:
+            raise pytest.UsageError("--context-output requires FORMAT=DEST")
+        pairs.append((name, target))
+    if not explicit:
+        pairs.append((fmt or "jsonl", dest))
+    result = []
+    seen = set()
+    for name, target in pairs:
+        name = ALIASES.get(name.lower(), name.lower())
+        if name not in FORMATS:
+            raise pytest.UsageError(f"unknown context format: {name}")
+        target = target or f".pytest-context/report.{FORMATS[name]}"
+        if target not in ("stdout", "stderr"):
+            target = (Path(config.invocation_params.dir) / target).resolve()
+        if target in seen:
+            raise pytest.UsageError(f"duplicate context destination: {target}")
+        seen.add(target)
+        result.append((name, target))
+    return result
+
+
+# Explicit output options also opt into the plugin.
+def enabled(config):
+    return any(config.getoption(name) for name in
+               ("context", "context_format", "context_file", "context_output", "context_live"))
