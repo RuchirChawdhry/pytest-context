@@ -130,6 +130,7 @@ def test_query_stdin(tmp_path):
         command,
         input="".join(json.dumps(r) + "\n" for r in records),
         capture_output=True,
+        check=False,
         text=True,
         env=env,
         timeout=30,

@@ -8,8 +8,9 @@ from .renderers.jsonl import write_event
 
 class Storage:
     # Open each owned destination once; never close stdout or stderr.
-    def __init__(self, targets, streams):
+    def __init__(self, targets, streams, compact=False):
         self.stack = ExitStack()
+        self.compact = compact
         self.targets = []
         self.events = []
         try:
@@ -31,9 +32,15 @@ class Storage:
     def write(self, event):
         if self.buffer:
             self.events.append(event)
+        if self.compact:
+            from .processors.compact import compact_event
+
+            compact = compact_event(event)
+        else:
+            compact = event
         for fmt, handle in self.targets:
             if fmt == "jsonl":
-                write_event(handle, event)
+                write_event(handle, compact)
 
     # Native formats share events; CTRF also needs all executed test outcomes.
     def finish(self, outcomes, durations):

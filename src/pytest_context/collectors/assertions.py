@@ -272,7 +272,7 @@ class AssertionCapture:
             self.pending = self.pending[-8:]
 
     # Attach only comparisons belonging to the terminal assertion traceback frame.
-    def consume(self, exc, message):
+    def consume(self, exc, message, include_source=True):
         try:
             if not isinstance(exc, AssertionError):
                 return None
@@ -292,6 +292,13 @@ class AssertionCapture:
                 "kind": "comparison" if matches else "assertion",
                 "explanation": message,
             }
+            if tb is not None and include_source:
+                span = assert_span(tb.tb_frame, tb.tb_lineno)
+                if span is not None:
+                    source = "".join(linecache.getlines(tb.tb_frame.f_code.co_filename))
+                    expression = ast.get_source_segment(source, span.test)
+                    if expression:
+                        result["expression"] = clip(expression, self.limit)
             if matches:
                 result["comparisons"] = matches
             return result

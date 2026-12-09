@@ -43,6 +43,7 @@ def test_parallel(tmp_path):
         cwd=tmp_path,
         env=env,
         capture_output=True,
+        check=False,
         text=True,
         timeout=60,
     )

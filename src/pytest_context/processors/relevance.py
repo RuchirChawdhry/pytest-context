@@ -10,7 +10,7 @@ def hidden_frames(excinfo):
         try:
             if entry.ishidden(excinfo):
                 hidden.add((entry.frame.raw, entry.lineno + 1))
-        except Exception:
+        except Exception:  # noqa: BLE001, S112 - user traceback-hiding hook may fail
             # Diagnostics must not turn a test failure into an internal error.
             continue
     return hidden

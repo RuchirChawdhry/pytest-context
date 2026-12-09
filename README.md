@@ -140,3 +140,26 @@ uv run pytest -n 2 --context-inventory --context-cache-history
 ```
 
 Native typed settings: `context_warnings = true`, `context_cache_history = true`, `context_inventory = true` under `[tool.pytest]` or `[pytest]` in pytest.toml. Named profiles remain supported. Default output remains failure-first. Existing schema 1 fields are retained, with optional new evidence and inventory events. Reports may expose sensitive IDs and values; redaction is best-effort.
+
+## Agentic stream intelligence
+
+The default remains failure-first JSONL to stdout. Sensitive runtime values and compact schema representation are opt-in.
+
+```bash
+uv run pytest --context --context-compact --context-args --context-returns --context-mocks --context-dependencies --context-metrics --context-revision
+uv run pytest --context | uv run pytest-context unique
+uv run pytest --context | uv run pytest-context unique --group-by source
+uv run pytest --context | uv run pytest-context unique --group-by production
+uv run pytest-context status --file events.jsonl
+uv run pytest-context recover --file interrupted.jsonl > recovered.jsonl
+uv run --extra validation pytest-context validate --file events.jsonl
+uv run --extra tokens python benchmarks/token_usage.py events.jsonl --encoding o200k_base
+```
+
+Compact JSONL removes redundant scalar representations and duplicate assertion explanations only when equivalent. Repeated function source is identified by source_id/source_ref within the same failure event; no previous event is required. Non-JSONL renderers keep their original evidence. Compact output is used only when it is smaller. Field projection restores source references before pruning; event budgets are enforced before compaction.
+
+Return snapshots distinguish normal synchronous returns, ambiguous exceptional exits and suspending functions. They are limited to the observed call phase and thread. Mock evidence uses native unittest.mock assertion frames; keyword names are subject to redaction, but positional values and messages may contain secrets. Static dependencies are bounded local Python import hints; attribution identifies observed origins/candidates, not proven root causes. Rerun argv targets a node ID (subtests rerun their parent); execute from the original project with equivalent environment and options. Git revision identifies HEAD and dirty state at session start, not exact uncommitted file contents. Metrics report controller processing before budgeting and aggregate write/flush duration, not consumer latency.
+
+The packaged [JSON Schema](src/pytest_context/event.schema.json) is a Draft 2020-12 shared v1 envelope. Validate checks complete streams, status reports completeness and sequence gaps, and recover emits complete parsed records without fabricating missing data. Recovery prints status to stderr. Status/validate exit 1 on incomplete streams and 2 on malformed or inconsistent records; recover exits 2 on malformed/inconsistent records. See [protocol design](docs/adr/0008-agentic-stream-intelligence.md).
+
+`unique` emits the first matching event per group immediately, with no change to the original producer. Production grouping uses an observed production traceback or single direct-call candidate, falling back to the test fingerprint if ambiguous. Groups are not proof of a shared defect. The token benchmark measures actual tokenizer counts only when an encoding is explicitly provided; otherwise it reports exact bytes.

@@ -22,6 +22,42 @@ ALIASES = {"ctrf": "json-ctrf", "yml": "yaml", "txt": "text", "md": "markdown"}
 def add_options(parser):
     group = parser.getgroup("context")
     group.addoption(
+        "--context-returns",
+        action="store_true",
+        default=None,
+        help="Capture bounded actual return values (sensitive)",
+    )
+    group.addoption(
+        "--context-mocks",
+        action="store_true",
+        default=None,
+        help="Capture native unittest.mock assertion evidence (sensitive)",
+    )
+    group.addoption(
+        "--context-dependencies",
+        action="store_true",
+        default=None,
+        help="Include bounded local import dependencies",
+    )
+    group.addoption(
+        "--context-compact",
+        action="store_true",
+        default=None,
+        help="Deduplicate independent JSONL evidence",
+    )
+    group.addoption(
+        "--context-metrics",
+        action="store_true",
+        default=None,
+        help="Measure failure processing and flush latency",
+    )
+    group.addoption(
+        "--context-revision",
+        action="store_true",
+        default=None,
+        help="Include Git revision and working-tree state",
+    )
+    group.addoption(
         "--context",
         action="store_true",
         default=None,
@@ -199,6 +235,12 @@ def enabled(config):
                 "context_inventory",
                 "context_cache_history",
                 "context_warnings",
+                "context_returns",
+                "context_mocks",
+                "context_dependencies",
+                "context_compact",
+                "context_metrics",
+                "context_revision",
                 "context_include",
                 "context_exclude",
                 "context_max_event_bytes",
@@ -249,6 +291,11 @@ def apply_fields(config):
         )
         if "source" not in include:
             config.option.context_no_source = True
+    for name in ("returns", "mocks", "dependencies"):
+        if include is not None and name in include:
+            setattr(config.option, "context_" + name, True)
+        if name in exclude:
+            setattr(config.option, "context_" + name, False)
     if "source" in exclude:
         config.option.context_no_source = True
     if "arguments" in exclude:
