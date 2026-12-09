@@ -2,7 +2,7 @@
 from collections import Counter, defaultdict
 from time import time_ns
 import pytest
-from .collectors.assertions import AssertionCapture, assertion_site
+from .collectors.assertions import AssertionCapture
 from .collectors.calls import CallCapture
 from .collectors.exceptions import exception_record, report_error
 from .collectors.streams import streams
@@ -38,12 +38,10 @@ class Reporter:
         self.storage.write(self.run.event("run_start", pytest=pytest.__version__, timestamp_ms=time_ns() // 1_000_000))
 
     # Capture real comparison operands without changing pytest's native explanation.
-    @pytest.hookimpl(wrapper=True, tryfirst=True)
-    def pytest_assertrepr_compare(self, op, left, right):
-        site = assertion_site()
-        explanations = yield
-        self.assertions.observe(op, left, right, explanations, site)
-        return explanations
+    @pytest.hookimpl(tryfirst=True)
+    def pytest_assertrepr_compare(self, config, op, left, right):
+        self.assertions.observe(op, left, right)
+        return None
 
     # Observe returned project calls without replacing pytest's test execution.
     @pytest.hookimpl(wrapper=True, tryfirst=True)
