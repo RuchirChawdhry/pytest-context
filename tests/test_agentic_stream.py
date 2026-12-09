@@ -23,8 +23,14 @@ def run_suite(tmp_path, *flags):
         env.pop(key, None)
     result = subprocess.run(
         [
-            sys.executable, "-m", "pytest", "-p", "pytest_context.plugin",
-            "-q", "--context", *flags,
+            sys.executable,
+            "-m",
+            "pytest",
+            "-p",
+            "pytest_context.plugin",
+            "-q",
+            "--context",
+            *flags,
         ],
         cwd=tmp_path,
         env=env,
@@ -60,8 +66,12 @@ def test_agentic_evidence(tmp_path):
         encoding="utf-8",
     )
     events = run_suite(
-        tmp_path, "--context-args", "--context-returns", "--context-mocks",
-        "--context-dependencies", "--context-metrics",
+        tmp_path,
+        "--context-args",
+        "--context-returns",
+        "--context-mocks",
+        "--context-dependencies",
+        "--context-metrics",
     )
     failures = {
         e["nodeid"].split("::")[-1]: e for e in events if e["event"] == "failure"
@@ -92,7 +102,9 @@ def test_agentic_evidence(tmp_path):
     assert mock["expected"]["args"][0]["value"] == 4
     assert mock["actual_calls"][0]["kwargs"]["token"]["repr"] == "[redacted]"
     assert events[-1]["latency"]["failure_writes"] == 3
-    assert events[-1]["latency"]["write_total_ns"] >= events[-1]["latency"]["write_max_ns"]
+    assert (
+        events[-1]["latency"]["write_total_ns"] >= events[-1]["latency"]["write_max_ns"]
+    )
     check = validator()
     for event in events:
         check.validate(event)
@@ -102,15 +114,24 @@ def test_agentic_evidence(tmp_path):
 def test_compact_and_projection():
     source = "def example():\n    return " + "'long' * 20\n" * 12
     frame = {
-        "file": "app.py", "function": "example", "line": 2,
-        "source": source, "source_start": 1,
+        "file": "app.py",
+        "function": "example",
+        "line": 2,
+        "source": source,
+        "source_start": 1,
     }
     failure = {
-        "schema": 1, "event": "failure", "run_id": "run", "seq": 2,
-        "nodeid": "test_app.py::test_x", "phase": "call", "fingerprint": "group",
+        "schema": 1,
+        "event": "failure",
+        "run_id": "run",
+        "seq": 2,
+        "nodeid": "test_app.py::test_x",
+        "phase": "call",
+        "fingerprint": "group",
         "first_failure": True,
         "error": {
-            "type": "AssertionError", "message": "assert 1 == 2",
+            "type": "AssertionError",
+            "message": "assert 1 == 2",
             "frames": [frame],
             "related_calls": [dict(frame, line=1)],
             "assertion": {"explanation": "assert 1 == 2"},
@@ -119,7 +140,10 @@ def test_compact_and_projection():
     compact = compact_event(failure)
     assert compact["compact"]
     assert event_bytes(compact) < event_bytes(failure)
-    assert compact["error"]["related_calls"][0]["source_ref"] == compact["error"]["frames"][0]["source_id"]
+    assert (
+        compact["error"]["related_calls"][0]["source_ref"]
+        == compact["error"]["frames"][0]["source_id"]
+    )
     assert restore_sources(compact)["error"]["related_calls"][0]["source"] == source
     projected = next(select([compact], "first", fields={"source", "related_calls"}))
     assert projected["error"]["related_calls"][0]["source"] == source
@@ -133,15 +157,22 @@ def test_live_unique():
     def records():
         for seq, group in enumerate(("a", "a", "b"), 1):
             yield {
-                "event": "failure", "run_id": "run", "seq": seq,
-                "fingerprint": group, "source_fingerprint": "same",
-                "nodeid": str(seq), "phase": "call", "error": {"type": "AssertionError"},
+                "event": "failure",
+                "run_id": "run",
+                "seq": seq,
+                "fingerprint": group,
+                "source_fingerprint": "same",
+                "nodeid": str(seq),
+                "phase": "call",
+                "error": {"type": "AssertionError"},
             }
 
     iterator = select(records(), "unique")
     assert next(iterator)["seq"] == 1
     assert [event["seq"] for event in iterator] == [3]
-    assert [event["seq"] for event in select(records(), "unique", group_by="source")] == [1]
+    assert [
+        event["seq"] for event in select(records(), "unique", group_by="source")
+    ] == [1]
 
 
 # Distinguish a truncated tail from malformed complete records and sequence gaps.
@@ -149,8 +180,15 @@ def test_stream_recovery(tmp_path):
     path = tmp_path / "events.jsonl"
     start = {"schema": 1, "run_id": "x", "seq": 1, "event": "run_start"}
     end = {
-        "schema": 1, "run_id": "x", "seq": 2, "event": "run_end",
-        "exit_code": 0, "failure_events": 0, "passed": 0, "failed": 0, "skipped": 0,
+        "schema": 1,
+        "run_id": "x",
+        "seq": 2,
+        "event": "run_end",
+        "exit_code": 0,
+        "failure_events": 0,
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0,
     }
     path.write_text(json.dumps(start) + "\n" + '{"schema":', encoding="utf-8")
     recovered = []
@@ -159,6 +197,9 @@ def test_stream_recovery(tmp_path):
     assert not status["complete"] and not status["errors"]
     path.write_text(json.dumps(start) + "\n" + json.dumps(end) + "\n", encoding="utf-8")
     assert scan(str(path), check=validator())["complete"]
-    path.write_text(json.dumps(start) + "\n" + "not json\n" + json.dumps(dict(end, seq=3)) + "\n", encoding="utf-8")
+    path.write_text(
+        json.dumps(start) + "\n" + "not json\n" + json.dumps(dict(end, seq=3)) + "\n",
+        encoding="utf-8",
+    )
     status = scan(str(path))
     assert not status["complete"] and len(status["errors"]) == 2
