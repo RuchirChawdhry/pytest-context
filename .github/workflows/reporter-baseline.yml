@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        reporter: [pytest, pytest-compact, pytest-json-ctrf, pytest-json-report, pytest-reportlog, pytest-receptor, pytest-agent-digest, pytest-instafail, pytest-context]
+        reporter: [pytest, pytest-compact, pytest-json-ctrf, pytest-json-report, pytest-reportlog, pytest-receptor, pytest-agent-digest, pytest-instafail, pytest-context, pytest-context-json, pytest-context-ctrf, pytest-context-yaml, pytest-context-toml, pytest-context-text, pytest-context-markdown, pytest-context-live]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0

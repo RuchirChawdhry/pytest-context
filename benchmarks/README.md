@@ -24,12 +24,13 @@ The harness exits 0 only when all requested runs have the expected pytest exit c
 - Native pytest and native compact output (-q --tb=short).
 - pytest-json-ctrf, pytest-json-report, pytest-reportlog.
 - pytest-receptor (llm), pytest-agent-digest (terminal and file), pytest-instafail.
+- All seven pytest-context formats (native stdout plus identical report file) and separate native pytest + live failure messages.
 
 Record stdout, stderr, the unmodified reports, commands, exit codes, wall time and byte counts. The time includes subprocess startup; it is not a controlled overhead benchmark. Compare terminal output and report payload separately and also the exact input an agent would receive. Assess exception location/type, assertion details, printed production-function output, logging, repeated failures, fixture errors, collection errors, and time to first visible failure. First-failure timing and semantic report checks are not yet automated. General benchmarks focus on runtime, memory, report size and correctness; comparative token-efficiency is out of scope.
 
 ## Screenshots
 
-Capture real terminal output and report files from the runs, not mockups. Use the same terminal width, theme and font; preserve the exact command in the capture. Save PNGs in ../screenshots/baseline/<reporter>/<scenario>.png (relative to this directory). If a report spans multiple screens, number the captures. Raw text is the source of truth; screenshots are visual documentation.
+Capture real terminal output and report files from the runs, not mockups. Use the same terminal width, theme and font; show a shortened equivalent command and keep exact argv and cwd in run metadata. Save PNGs in ../screenshots/baseline/<reporter>/<scenario>.png (relative to this directory). If a report spans multiple screens, number the captures. Raw text is the source of truth; screenshots are visual documentation.
 
 ## References
 
@@ -46,7 +47,7 @@ Capture real terminal output and report files from the runs, not mockups. Use th
 
     uv run --no-project --python 3.13 python benchmarks/run.py --reporter pytest-context
 
-The runner installs pytest-context from the local checkout, never from PyPI. Use --current-env after editable installation to avoid environment creation. The plugin is evaluated on the same four scenarios and its JSONL artifact is retained.
+The runner installs pytest-context from the local checkout, never from PyPI. Use --current-env after editable installation to avoid environment creation. The plugin is evaluated on the same four scenarios. The default `pytest-context` configuration emits real JSONL to stdout and a file. Other configurations are `pytest-context-json`, `pytest-context-ctrf`, `pytest-context-yaml`, `pytest-context-toml`, `pytest-context-text`, and `pytest-context-markdown`. All validate stdout against the saved report. The old native pytest terminal plus immediate failure messages remains available as `pytest-context-live`. The default matrix now has 16 configurations (eight external/native and eight local).
 
 
 ## Native pytest overhead
