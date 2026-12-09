@@ -1,0 +1,28 @@
+"""Apply pytest's traceback hiding and project-aware frame selection."""
+from pathlib import Path
+
+
+# Pytest's own frame wrapper understands callable __tracebackhide__.
+def hidden_frames(excinfo):
+    hidden = set()
+    for entry in excinfo.traceback:
+        try:
+            if entry.ishidden(excinfo):
+                hidden.add((entry.frame.raw, entry.lineno + 1))
+        except Exception:
+            # Diagnostics must not turn a test failure into an internal error.
+            continue
+    return hidden
+
+
+# Exclude common installed dependency locations inside the project root.
+def project_frame(path):
+    return path is not None and not any(part in (".venv", "venv", "site-packages")
+                                        for part in Path(path).parts)
+
+
+# Keep the outer project entry and innermost failure frames when shortening.
+def select_frames(entries, limit):
+    if len(entries) <= limit:
+        return entries
+    return [entries[0], *entries[-(limit - 1):]] if limit > 1 else entries[-1:]

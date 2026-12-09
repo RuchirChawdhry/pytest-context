@@ -8,6 +8,7 @@ from .collectors.exceptions import exception_record, report_error
 from .collectors.streams import streams
 from .models import Run
 from .processors.fingerprints import fingerprint
+from .processors.relevance import hidden_frames
 from .renderers.text import failure_text
 
 
@@ -48,7 +49,7 @@ class Reporter:
         try:
             if report.failed and call.excinfo is not None:
                 exc = call.excinfo.value
-                report.context_error = exception_record(exc, self.config)
+                report.context_error = exception_record(exc, self.config, hidden=hidden_frames(call.excinfo))
                 assertion = self.assertions.consume(exc, report.context_error["message"])
                 if assertion is not None:
                     report.context_error["assertion"] = assertion
