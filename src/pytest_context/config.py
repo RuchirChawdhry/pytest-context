@@ -39,7 +39,7 @@ def outputs(config):
             raise pytest.UsageError("--context-output requires FORMAT=DEST")
         pairs.append((name, target))
     if not explicit:
-        pairs.append((fmt or "jsonl", dest))
+        pairs.append(("jsonl" if fmt is None else fmt, dest))
     result = []
     seen = set()
     for name, target in pairs:
@@ -60,8 +60,10 @@ def outputs(config):
 
 # Explicit output options also opt into the plugin.
 def enabled(config):
-    return any(config.getoption(name) for name in
-               ("context", "context_format", "context_file", "context_output", "context_live", "context_history"))
+    return (config.getoption("context_format") is not None
+            or config.getoption("context_file") is not None
+            or any(config.getoption(name) for name in
+                   ("context", "context_output", "context_live", "context_history")))
 
 
 # Apply presets without overriding explicit per-field exclusions or limits.
