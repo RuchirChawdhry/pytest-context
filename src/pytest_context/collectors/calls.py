@@ -1,11 +1,12 @@
 """Observe bounded, distinct project calls inside pytest's native call phase."""
+
+import sys
 from collections import OrderedDict
 from contextlib import contextmanager
 from pathlib import Path
-import sys
 
-from .frames import relative
 from .arguments import arguments
+from .frames import relative
 from .source import function_source
 
 MAX_RECENT = 16
@@ -33,9 +34,18 @@ class CallCapture:
             return None
         if filename not in self.paths:
             candidate = Path(filename)
-            path = relative(filename, self.root) if candidate.is_absolute() or candidate.is_file() else None
-            if path and (not (self.root / path).is_file()
-                         or any(part in (".venv", "venv", "site-packages", "pytest_context") for part in Path(path).parts)):
+            path = (
+                relative(filename, self.root)
+                if candidate.is_absolute() or candidate.is_file()
+                else None
+            )
+            if path and (
+                not (self.root / path).is_file()
+                or any(
+                    part in (".venv", "venv", "site-packages", "pytest_context")
+                    for part in Path(path).parts
+                )
+            ):
                 path = None
             if len(self.paths) >= 4096:
                 self.paths.clear()
@@ -59,11 +69,17 @@ class CallCapture:
         path = self.project_path(code)
         if not path or path == self.test_path or Path(path).name == "conftest.py":
             return
-        if any(part in ("tests", "test") for part in Path(path).parts) or Path(path).name.startswith("test_") or Path(path).stem.endswith("_test"):
+        if (
+            any(part in ("tests", "test") for part in Path(path).parts)
+            or Path(path).name.startswith("test_")
+            or Path(path).stem.endswith("_test")
+        ):
             return
         caller = frame.f_back
-        direct = caller is not None and (caller.f_code is self.test_code or
-                                         self.project_path(caller.f_code) == self.test_path)
+        direct = caller is not None and (
+            caller.f_code is self.test_code
+            or self.project_path(caller.f_code) == self.test_path
+        )
         snapshot = arguments(frame, self.limit) if self.include_args else {}
         self.remember(self.recent, code, path, snapshot)
         if direct:
@@ -107,8 +123,12 @@ class CallCapture:
                     continue
                 seen.add(code)
                 path, snapshot = records[code]
-                record = {"file": path, "function": code.co_name, "line": code.co_firstlineno,
-                          "direct_test_call": direct}
+                record = {
+                    "file": path,
+                    "function": code.co_name,
+                    "line": code.co_firstlineno,
+                    "direct_test_call": direct,
+                }
                 if not self.config.getoption("context_no_source"):
                     record.update(function_source(code, self.limit))
                 if self.include_args:

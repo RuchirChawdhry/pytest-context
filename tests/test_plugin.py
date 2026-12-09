@@ -1,27 +1,48 @@
 """Black-box integration tests for actual pytest subprocesses."""
+
 import json
 import os
 import subprocess
 import sys
 from pathlib import Path
 
-import pytest
-
 ROOT = Path(__file__).resolve().parents[1]
 
 
 # Exercise the same synthetic corpus used for competitor comparisons.
 def run_case(tmp_path, *cases, extra=(), enabled=True):
-    env = dict(os.environ, PYTEST_DISABLE_PLUGIN_AUTOLOAD="1", PYTHONPATH=str(ROOT / "src"))
+    env = dict(
+        os.environ, PYTEST_DISABLE_PLUGIN_AUTOLOAD="1", PYTHONPATH=str(ROOT / "src")
+    )
     for key in ("PYTEST_ADDOPTS", "PYTEST_PLUGINS"):
         env.pop(key, None)
     path = tmp_path / "report.jsonl"
     flags = ["--context", "--context-file", str(path)] if enabled else []
-    run = subprocess.run([sys.executable, "-m", "pytest", "-p", "pytest_context.plugin",
-                          "-p", "no:cacheprovider", "-q", *flags, *extra, *cases],
-                         cwd=ROOT / "benchmarks" / "synthetic", env=env,
-                         capture_output=True, text=True, timeout=45)
-    records = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()] if path.exists() else []
+    run = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "-p",
+            "pytest_context.plugin",
+            "-p",
+            "no:cacheprovider",
+            "-q",
+            *flags,
+            *extra,
+            *cases,
+        ],
+        cwd=ROOT / "benchmarks" / "synthetic",
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=45,
+    )
+    records = (
+        [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+        if path.exists()
+        else []
+    )
     return run, records
 
 
@@ -35,7 +56,9 @@ def test_success(tmp_path):
 
 # Every failed phase is independently actionable, including repeated assertions.
 def test_failures(tmp_path):
-    run, records = run_case(tmp_path, "failure_cases.py", extra=("--context-live", "--tb=no"))
+    run, records = run_case(
+        tmp_path, "failure_cases.py", extra=("--context-live", "--tb=no")
+    )
     assert run.returncode == 1, run.stderr
     failures = [r for r in records if r["event"] == "failure"]
     assert len(failures) == 9
@@ -69,7 +92,11 @@ def test_collection(tmp_path):
 def test_opt_out(tmp_path):
     run, records = run_case(tmp_path, "success_cases.py", enabled=False)
     assert run.returncode == 0 and not records
-    run, records = run_case(tmp_path, "failure_cases.py", extra=("--context-no-source", "--context-no-streams"))
+    run, records = run_case(
+        tmp_path,
+        "failure_cases.py",
+        extra=("--context-no-source", "--context-no-streams"),
+    )
     assert run.returncode == 1
     assert "streams" not in records[1]
     assert all("source" not in frame for frame in records[1]["error"]["frames"])

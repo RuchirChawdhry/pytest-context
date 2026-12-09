@@ -1,8 +1,9 @@
 """Optional, atomic failure history; never persist raw diagnostic values."""
+
 import json
 import os
-from pathlib import Path
 import tempfile
+from pathlib import Path
 
 
 # Compare exact test IDs, phase and fingerprint rather than grouping away failures.
@@ -33,7 +34,13 @@ class History:
 
     # Absence is not resolution: require a successful execution of the same phase.
     def finish(self, phases, exit_code):
-        delta = {"new": [], "persistent": [], "resolved": [], "changed": [], "not_run": []}
+        delta = {
+            "new": [],
+            "persistent": [],
+            "resolved": [],
+            "changed": [],
+            "not_run": [],
+        }
         next_baseline = dict(self.current)
         for key, record in sorted(self.current.items()):
             delta["persistent" if key in self.previous else "new"].append(record)
@@ -62,7 +69,9 @@ class History:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         name = None
         try:
-            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=self.path.parent, delete=False) as handle:
+            with tempfile.NamedTemporaryFile(
+                mode="w", encoding="utf-8", dir=self.path.parent, delete=False
+            ) as handle:
                 name = handle.name
                 json.dump({"schema": 1, "failures": records}, handle, ensure_ascii=True)
                 handle.write("\n")

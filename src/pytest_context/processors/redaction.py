@@ -1,11 +1,14 @@
 """Best-effort evidence redaction before any report or live rendering."""
+
 import re
 from copy import deepcopy
 
 DEFAULT_FIELDS = ("password", "passwd", "token", "secret", "api_key", "credential")
 MARKER = "[redacted]"
-DEFAULT_PATTERNS = (r"(?i)\bBearer\s+[A-Za-z0-9._~+/\-]+=*",
-                    r"""(?i)\b(?:password|passwd|api[_-]?key|token|secret|credential)\s*[:=]\s*(?:"[^"\r\n]*"|'[^'\r\n]*'|[^\s,;}\]]+)""")
+DEFAULT_PATTERNS = (
+    r"(?i)\bBearer\s+[A-Za-z0-9._~+/\-]+=*",
+    r"""(?i)\b(?:password|passwd|api[_-]?key|token|secret|credential)\s*[:=]\s*(?:"[^"\r\n]*"|'[^'\r\n]*'|[^\s,;}\]]+)""",
+)
 
 
 class Redactor:
@@ -33,10 +36,21 @@ class Redactor:
                 self.named_values(item)
         elif isinstance(value, dict):
             for key, item in value.items():
-                if key in ("locals", "arguments_at_entry", "arguments_at_failure") and isinstance(item, dict):
+                if key in (
+                    "locals",
+                    "arguments_at_entry",
+                    "arguments_at_failure",
+                ) and isinstance(item, dict):
                     for name, captured in item.items():
                         if any(field in name.casefold() for field in self.fields):
-                            item[name] = {"type": captured.get("type", "redacted"), "repr": MARKER} if isinstance(captured, dict) else MARKER
+                            item[name] = (
+                                {
+                                    "type": captured.get("type", "redacted"),
+                                    "repr": MARKER,
+                                }
+                                if isinstance(captured, dict)
+                                else MARKER
+                            )
                 else:
                     self.named_values(item)
 

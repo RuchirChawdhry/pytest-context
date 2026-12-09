@@ -1,4 +1,5 @@
 """Serialize the native report as TOML."""
+
 import tomli_w
 
 

@@ -1,10 +1,11 @@
 """Prove a real consumer sees the first failure before pytest exits."""
+
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 import pytest
 
@@ -37,21 +38,45 @@ def test_first_failure_is_available_while_running(tmp_path, destination):
     report = tmp_path / "report.jsonl"
     stdout, stderr = tmp_path / "stdout", tmp_path / "stderr"
     target = str(report) if destination == "file" else destination
-    observed = {"default": stdout, "file": report, "stdout": stdout, "stderr": stderr}[destination]
-    env = dict(os.environ, PYTEST_DISABLE_PLUGIN_AUTOLOAD="1",
-               PYTHONPATH=str(ROOT / "src"), PYTHONIOENCODING="utf-8")
+    observed = {"default": stdout, "file": report, "stdout": stdout, "stderr": stderr}[
+        destination
+    ]
+    env = dict(
+        os.environ,
+        PYTEST_DISABLE_PLUGIN_AUTOLOAD="1",
+        PYTHONPATH=str(ROOT / "src"),
+        PYTHONIOENCODING="utf-8",
+    )
     for key in ("PYTEST_ADDOPTS", "PYTEST_PLUGINS"):
         env.pop(key, None)
-    flags = ["--context"] if destination == "default" else ["--context-output", f"jsonl={target}"]
-    command = [sys.executable, "-m", "pytest", "-p", "pytest_context.plugin",
-               "-p", "no:cacheprovider", "-q", *flags, str(suite)]
+    flags = (
+        ["--context"]
+        if destination == "default"
+        else ["--context-output", f"jsonl={target}"]
+    )
+    command = [
+        sys.executable,
+        "-m",
+        "pytest",
+        "-p",
+        "pytest_context.plugin",
+        "-p",
+        "no:cacheprovider",
+        "-q",
+        *flags,
+        str(suite),
+    ]
     with stdout.open("wb") as out, stderr.open("wb") as err:
-        process = subprocess.Popen(command, cwd=tmp_path, env=env, stdout=out, stderr=err)
+        process = subprocess.Popen(
+            command, cwd=tmp_path, env=env, stdout=out, stderr=err
+        )
         try:
             deadline = time.monotonic() + 20
             while time.monotonic() < deadline and process.poll() is None:
                 records = read_events(observed)
-                if (tmp_path / "waiting").exists() and any(r["event"] == "failure" for r in records):
+                if (tmp_path / "waiting").exists() and any(
+                    r["event"] == "failure" for r in records
+                ):
                     break
                 time.sleep(0.02)
             else:

@@ -1,4 +1,5 @@
 """Keep terminal replay and generated indexes aligned with real captures."""
+
 from pathlib import Path
 
 import pytest
@@ -23,15 +24,23 @@ def test_long_record(gallery_tools):
     pages = capture.paginate([record])
     assert len(pages) > 1
     assert "".join(line for page in pages for line in page) == record
-    assert all(sum(capture.visual_rows(line) for line in page) <= capture.MAX_ROWS - 4 for page in pages)
+    assert all(
+        sum(capture.visual_rows(line) for line in page) <= capture.MAX_ROWS - 4
+        for page in pages
+    )
 
 
 # Show portable commands while retaining the exact captured argv in metadata.
 def test_display_command(gallery_tools, tmp_path):
     capture, _ = gallery_tools
     suite = tmp_path / "suite"
-    command = ["/very/long/env/bin/python", "-m", "pytest",
-               f"--context-output=jsonl={tmp_path / 'report.jsonl'}", "success_cases.py"]
+    command = [
+        "/very/long/env/bin/python",
+        "-m",
+        "pytest",
+        f"--context-output=jsonl={tmp_path / 'report.jsonl'}",
+        "success_cases.py",
+    ]
     record = {"command": command, "cwd": str(suite)}
     assert capture.display_command(record, tmp_path) == (
         "python -m pytest --context-output=jsonl=../report.jsonl success_cases.py"

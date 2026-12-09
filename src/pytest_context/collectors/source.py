@@ -1,5 +1,7 @@
 """Bounded source extraction shared by traceback and observed calls."""
+
 import inspect
+
 from ..processors.budget import clip
 
 

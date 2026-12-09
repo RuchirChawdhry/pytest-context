@@ -1,4 +1,5 @@
 """Versioned, independent JSONL event envelopes."""
+
 from dataclasses import dataclass, field
 from uuid import uuid4
 
@@ -13,4 +14,10 @@ class Run:
     # Every event carries its own schema and run identity.
     def event(self, kind, **payload):
         self.sequence += 1
-        return {"schema": 1, "run_id": self.run_id, "seq": self.sequence, "event": kind, **payload}
+        return {
+            "schema": 1,
+            "run_id": self.run_id,
+            "seq": self.sequence,
+            "event": kind,
+            **payload,
+        }

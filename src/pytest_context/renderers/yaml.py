@@ -1,4 +1,5 @@
 """Serialize the native report as YAML."""
+
 import yaml
 
 

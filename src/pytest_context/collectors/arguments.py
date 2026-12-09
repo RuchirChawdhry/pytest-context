@@ -1,5 +1,7 @@
 """Capture bounded argument snapshots without custom repr or reevaluation."""
+
 import inspect
+
 from .assertions import operand
 
 
@@ -11,7 +13,18 @@ def arguments(frame, limit):
     for name in names[:24]:
         if name in ("self", "cls"):
             continue
-        if any(word in name.lower() for word in ("password", "secret", "token", "credential", "key", "authorization", "cookie")):
+        if any(
+            word in name.lower()
+            for word in (
+                "password",
+                "secret",
+                "token",
+                "credential",
+                "key",
+                "authorization",
+                "cookie",
+            )
+        ):
             result[name] = {"repr": "[redacted]"}
         elif name in info.locals:
             result[name] = operand(info.locals[name], min(limit, 300))

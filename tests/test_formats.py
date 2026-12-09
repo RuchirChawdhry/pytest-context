@@ -1,10 +1,11 @@
 """Exercise all seven formats through each output destination."""
+
 import json
 import os
 import re
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 import yaml
@@ -20,13 +21,34 @@ FORMATS = ("json", "json-ctrf", "yaml", "jsonl", "toml", "text", "markdown")
 
 # Launch an isolated real pytest process with the existing synthetic suite.
 def run(*args, scenario="failure_cases.py"):
-    env = dict(os.environ, PYTEST_DISABLE_PLUGIN_AUTOLOAD="1", PYTHONPATH=str(ROOT / "src"), PYTHONIOENCODING="utf-8")
+    env = dict(
+        os.environ,
+        PYTEST_DISABLE_PLUGIN_AUTOLOAD="1",
+        PYTHONPATH=str(ROOT / "src"),
+        PYTHONIOENCODING="utf-8",
+    )
     for key in ("PYTEST_ADDOPTS", "PYTEST_PLUGINS"):
         env.pop(key, None)
-    return subprocess.run([sys.executable, "-m", "pytest", "-p", "pytest_context.plugin",
-                           "-p", "no:cacheprovider", "-q", *args, scenario],
-                          cwd=ROOT / "benchmarks" / "synthetic", env=env,
-                          capture_output=True, text=True, encoding="utf-8", timeout=45)
+    return subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "-p",
+            "pytest_context.plugin",
+            "-p",
+            "no:cacheprovider",
+            "-q",
+            *args,
+            scenario,
+        ],
+        cwd=ROOT / "benchmarks" / "synthetic",
+        env=env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=45,
+    )
 
 
 # Parse structured formats with independent readers and check semantic counts.
@@ -44,7 +66,9 @@ def validate(fmt, payload, failures=9):
     if fmt == "jsonl":
         events = [json.loads(line) for line in payload.splitlines()]
     elif fmt in ("json", "yaml", "toml"):
-        reader = {"json": json.loads, "yaml": yaml.safe_load, "toml": tomllib.loads}[fmt]
+        reader = {"json": json.loads, "yaml": yaml.safe_load, "toml": tomllib.loads}[
+            fmt
+        ]
         events = reader(payload)["events"]
     else:
         if fmt == "text" and failures == 0:
@@ -68,7 +92,11 @@ def test_format(tmp_path, fmt, destination):
     target = tmp_path / "result" if destination == "file" else destination
     result = run("--context-format", fmt, "--context-file", str(target))
     assert result.returncode == 1, result.stdout + result.stderr
-    payload = target.read_text(encoding="utf-8") if destination == "file" else getattr(result, destination)
+    payload = (
+        target.read_text(encoding="utf-8")
+        if destination == "file"
+        else getattr(result, destination)
+    )
     validate(fmt, payload)
 
 
@@ -85,8 +113,14 @@ def test_success(fmt):
 # One invocation can write multiple files and both streams.
 def test_multiple(tmp_path):
     path = tmp_path / "events.jsonl"
-    result = run("--context-output", f"jsonl={path}", "--context-output", "json=stdout",
-                 "--context-output", "yaml=stderr")
+    result = run(
+        "--context-output",
+        f"jsonl={path}",
+        "--context-output",
+        "json=stdout",
+        "--context-output",
+        "yaml=stderr",
+    )
     assert result.returncode == 1, result.stderr
     validate("json", result.stdout)
     validate("yaml", result.stderr)
@@ -94,11 +128,14 @@ def test_multiple(tmp_path):
 
 
 # A document must not be corrupted by overlapping output options.
-@pytest.mark.parametrize("args", [
-    ("--context-output", "json=stdout", "--context-output", "yaml=stdout"),
-    ("--context-format", "bogus"),
-    ("--context-output", "json=stdout", "-s"),
-])
+@pytest.mark.parametrize(
+    "args",
+    [
+        ("--context-output", "json=stdout", "--context-output", "yaml=stdout"),
+        ("--context-format", "bogus"),
+        ("--context-output", "json=stdout", "-s"),
+    ],
+)
 def test_invalid(args):
     assert run(*args).returncode == 4
 
@@ -119,10 +156,13 @@ def test_stdout_dash():
 
 
 # A stream cannot be mixed with human-readable live output or duplicate aliases.
-@pytest.mark.parametrize("args", [
-    ("--context", "--context-live"),
-    ("--context-output", "jsonl=-", "--context-output", "json=stdout"),
-    ("--context-file", ""),
-])
+@pytest.mark.parametrize(
+    "args",
+    [
+        ("--context", "--context-live"),
+        ("--context-output", "jsonl=-", "--context-output", "json=stdout"),
+        ("--context-file", ""),
+    ],
+)
 def test_default_conflicts(args):
     assert run(*args).returncode == 4

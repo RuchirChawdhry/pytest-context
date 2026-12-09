@@ -1,5 +1,7 @@
 """Fan out streaming and completed reports to independent destinations."""
+
 from contextlib import ExitStack
+
 from .renderers import RENDERERS
 from .renderers.jsonl import write_event
 
@@ -16,7 +18,9 @@ class Storage:
                     handle = streams[target]
                 else:
                     target.parent.mkdir(parents=True, exist_ok=True)
-                    handle = self.stack.enter_context(target.open("w", encoding="utf-8", newline="\n"))
+                    handle = self.stack.enter_context(
+                        target.open("w", encoding="utf-8", newline="\n")
+                    )
                 self.targets.append((fmt, handle))
         except BaseException:
             self.close()
@@ -35,12 +39,20 @@ class Storage:
     def finish(self, outcomes, durations):
         if not self.buffer:
             return
-        tests = [{"nodeid": nodeid, "status": status, "duration_ms": round(durations[nodeid] * 1000)}
-                 for nodeid, status in outcomes.items()]
+        tests = [
+            {
+                "nodeid": nodeid,
+                "status": status,
+                "duration_ms": round(durations[nodeid] * 1000),
+            }
+            for nodeid, status in outcomes.items()
+        ]
         document = {"schema": 1, "events": self.events}
         for fmt, handle in self.targets:
             if fmt != "jsonl":
-                payload = dict(document, tests=tests) if fmt == "json-ctrf" else document
+                payload = (
+                    dict(document, tests=tests) if fmt == "json-ctrf" else document
+                )
                 handle.write(RENDERERS[fmt](payload))
                 handle.flush()
 

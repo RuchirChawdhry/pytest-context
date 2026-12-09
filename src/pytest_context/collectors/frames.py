@@ -1,11 +1,13 @@
 """Extract project traceback frames while the exception is still alive."""
+
 import linecache
 from pathlib import Path
-from ..processors.budget import clip
-from .source import function_source
-from .arguments import arguments
+
 from ..config import frame_limit
+from ..processors.budget import clip
 from ..processors.relevance import project_frame, select_frames
+from .arguments import arguments
+from .source import function_source
 
 
 # Use project-relative paths and exclude external paths from normal frames.
@@ -20,7 +22,10 @@ def relative(filename, root):
 def scalar_locals(frame, limit):
     result = {}
     for name, value in list(frame.f_locals.items())[:24]:
-        if any(word in name.lower() for word in ("password", "secret", "token", "credential", "key")):
+        if any(
+            word in name.lower()
+            for word in ("password", "secret", "token", "credential", "key")
+        ):
             result[name] = "[redacted]"
         elif type(value) in (str, int, float, bool, type(None)):
             try:
@@ -44,13 +49,20 @@ def frames(tb, root, config, hidden=()):
         filename = frame.f_code.co_filename
         path = relative(filename, root)
         line = tb.tb_lineno
-        entry = {"file": path or Path(filename).name, "line": line,
-                 "function": frame.f_code.co_name, "statement": clip(linecache.getline(filename, line).strip(), limit)}
-        entry['scope'] = 'project' if project_frame(path) else 'external'
+        entry = {
+            "file": path or Path(filename).name,
+            "line": line,
+            "function": frame.f_code.co_name,
+            "statement": clip(linecache.getline(filename, line).strip(), limit),
+        }
+        entry["scope"] = "project" if project_frame(path) else "external"
         fallback = entry
         terminal = entry
         if project_frame(path):
-            if not config.getoption("context_no_source") and frame.f_code.co_name != "<module>":
+            if (
+                not config.getoption("context_no_source")
+                and frame.f_code.co_name != "<module>"
+            ):
                 entry.update(function_source(frame.f_code, limit))
             if config.getoption("context_args"):
                 entry["arguments_at_failure"] = arguments(frame, limit)
@@ -60,4 +72,6 @@ def frames(tb, root, config, hidden=()):
         tb = tb.tb_next
     if terminal is not None and terminal["scope"] == "external":
         result.append(terminal)
-    return select_frames(result, frame_limit(config)) or ([fallback] if fallback else [])
+    return select_frames(result, frame_limit(config)) or (
+        [fallback] if fallback else []
+    )

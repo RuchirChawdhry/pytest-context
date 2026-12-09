@@ -1,22 +1,31 @@
 """Report profiles only; pytest retains its own configuration and addopts."""
+
 import pytest
+
 try:
     import tomllib
 except ImportError:  # Python 3.10
     import tomli as tomllib
 
 OPTIONS = {
-    "enabled": ("context", bool), "format": ("context_format", str),
-    "destination": ("context_file", str), "output": ("context_output", list),
-    "history": ("context_history", str), "live": ("context_live", bool),
-    "no-source": ("context_no_source", bool), "no-streams": ("context_no_streams", bool),
-    "arguments": ("context_args", bool), "locals": ("context_locals", bool),
-    "verbosity": ("context_verbosity", str), "max-chars": ("context_max_chars", int),
+    "enabled": ("context", bool),
+    "format": ("context_format", str),
+    "destination": ("context_file", str),
+    "output": ("context_output", list),
+    "history": ("context_history", str),
+    "live": ("context_live", bool),
+    "no-source": ("context_no_source", bool),
+    "no-streams": ("context_no_streams", bool),
+    "arguments": ("context_args", bool),
+    "locals": ("context_locals", bool),
+    "verbosity": ("context_verbosity", str),
+    "max-chars": ("context_max_chars", int),
     "redact": ("context_redact", bool),
     "redact-fields": ("context_redact_fields", list),
     "redact-patterns": ("context_redact_pattern", list),
     "max-event-bytes": ("context_max_event_bytes", int),
-    "include": ("context_include", list), "exclude": ("context_exclude", list),
+    "include": ("context_include", list),
+    "exclude": ("context_exclude", list),
 }
 
 
@@ -29,17 +38,22 @@ def validate(values):
         if key not in OPTIONS:
             raise ValueError(f"unknown report setting: {key}")
         option, kind = OPTIONS[key]
-        if type(value) is not kind or (kind is list and not all(isinstance(v, str) for v in value)):
+        if type(value) is not kind or (
+            kind is list and not all(isinstance(v, str) for v in value)
+        ):
             raise ValueError(f"invalid value for {key}")
         if key == "verbosity" and value not in ("minimal", "standard", "full"):
             raise ValueError("invalid verbosity")
-        result[option] = ",".join(value) if key in ("include", "exclude", "redact-fields") else value
+        result[option] = (
+            ",".join(value) if key in ("include", "exclude", "redact-fields") else value
+        )
     return result
 
 
 # Merge defaults, the selected profile, then actual CLI/addopts values.
 def apply_profiles(config):
     from .config import enabled
+
     name = config.getoption("context_profile")
     path = config.rootpath / "pyproject.toml"
     try:
@@ -65,7 +79,10 @@ def apply_profiles(config):
         if config.getoption("context_output"):
             settings.pop("context_format", None)
             settings.pop("context_file", None)
-        if config.getoption("context_format") is not None or config.getoption("context_file") is not None:
+        if (
+            config.getoption("context_format") is not None
+            or config.getoption("context_file") is not None
+        ):
             settings.pop("context_output", None)
         if name is not None or enabled(config) or settings.get("context") is True:
             for key, value in settings.items():
