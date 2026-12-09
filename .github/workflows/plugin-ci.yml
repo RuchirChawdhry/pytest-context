@@ -5,38 +5,14 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+
 jobs:
   tests:
-    runs-on: ubuntu-slim
-    strategy:
-      fail-fast: false
-      matrix:
-        python: ['3.10', '3.13']
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-        with:
-          version: latest-known
-          require-checksums: true
-          python-version: ${{ matrix.python }}
-      - run: uv sync --extra test
-      - name: Verify compatibility matrix
-        env:
-          EXPECTED_PYTHON: ${{ matrix.python }}
-        run: |
-          uv run --locked --extra test python -c 'import os, sys, pytest; from packaging.version import Version; assert Version("9.2") <= Version(pytest.__version__) < Version("10"); assert ".".join(map(str, sys.version_info[:2])) == os.environ["EXPECTED_PYTHON"]'
-      - run: uv run --locked --extra test pytest -q
-      - run: uv run --locked --extra test pytest-context --help
-      - run: uv run --locked --extra test python benchmarks/run.py --reporter pytest-context --current-env
-
-      - name: Benchmark overhead
-        if: matrix.python == '3.13'
-        run: uv run --locked --extra test python benchmarks/overhead.py --tests 100 --repeats 5
-      - name: Publish benchmark summary
-        if: matrix.python == '3.13'
-        run: cat benchmarks/results/overhead/overhead.md >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
-        if: matrix.python == '3.13'
-        with:
-          name: overhead-pytest-9
-          path: benchmarks/results/overhead/
+    uses: RuchirChawdhry/ci-workflows/.github/workflows/python-pytest-matrix.yml@a416816959d011d1ba2274dcd93d6402d2197f74
+    with:
+      matrix-json: '[{"python":"3.10","pytest":"9"},{"python":"3.13","pytest":"9"}]'
+      use-pytest-group: false
+      pytest-spec: '>=9.2,<10'
+      cli-command: pytest-context
+      smoke-command: python benchmarks/run.py --reporter pytest-context --current-env
+      overhead-command: python benchmarks/overhead.py --tests 100 --repeats 5

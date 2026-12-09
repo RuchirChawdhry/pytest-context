@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   publish:
-    uses: RuchirChawdhry/ci-workflows/.github/workflows/wiki-publish.yml@main
+    uses: RuchirChawdhry/ci-workflows/.github/workflows/wiki-publish.yml@a416816959d011d1ba2274dcd93d6402d2197f74
     with:
       allow_partial: true
     secrets:
