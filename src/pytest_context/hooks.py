@@ -21,6 +21,7 @@ from .processors.fields import project
 from .processors.fingerprints import fingerprint, source_fingerprint
 from .renderers.text import failure_text
 from .state import FIELDS, REDACTOR, FIXTURE_FAILURES
+from .transport import encode, decode
 
 
 class Reporter:
@@ -118,6 +119,16 @@ class Reporter:
             if report.when == "call":
                 self.calls.clear()
         return report
+
+    # Wrap native serialization; preserve the native report type and other plugins' data.
+    @pytest.hookimpl(wrapper=True)
+    def pytest_report_to_serializable(self, report):
+        return encode(report, (yield))
+
+    # Native deserialization also reconstructs SubtestReport on the controller.
+    @pytest.hookimpl(wrapper=True)
+    def pytest_report_from_serializable(self, data):
+        return decode((yield), data)
 
     # Track test outcomes by node ID, counting teardown failures only once.
     @pytest.hookimpl(tryfirst=True)
