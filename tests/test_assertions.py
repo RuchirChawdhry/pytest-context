@@ -29,11 +29,17 @@ def test_assertion_diagnostics(tmp_path):
         "    assert value() == 6\n",
         encoding="utf-8",
     )
+    # The generated module is explicitly registered so this check exercises the
+    # documented rewriting API on both supported pytest major versions.
+    (tmp_path / "conftest.py").write_text(
+        "import pytest\\npytest.register_assert_rewrite(\'test_assertions_sample\')\\n",
+        encoding="utf-8",
+    )
     env = dict(os.environ, PYTEST_DISABLE_PLUGIN_AUTOLOAD="1", PYTHONPATH=str(ROOT / "src"))
     for key in ("PYTEST_ADDOPTS", "PYTEST_PLUGINS"):
         env.pop(key, None)
     result = subprocess.run([sys.executable, "-m", "pytest", "-p", "pytest_context.plugin",
-                             "-p", "no:cacheprovider", "--context-output", "jsonl=stdout",
+                             "-p", "no:cacheprovider", "--assert=rewrite", "--context-output", "jsonl=stdout",
                              str(suite)], cwd=tmp_path, env=env, capture_output=True, text=True, timeout=30)
     assert result.returncode == 1, result.stderr
     events = [json.loads(line) for line in result.stdout.splitlines()]
