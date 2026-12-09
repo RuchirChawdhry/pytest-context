@@ -20,7 +20,7 @@ def read_events(path):
 
 
 # Block the second test until the parent observes a flushed failure.
-@pytest.mark.parametrize("destination", ["file", "stdout", "stderr"])
+@pytest.mark.parametrize("destination", ["default", "file", "stdout", "stderr"])
 def test_first_failure_is_available_while_running(tmp_path, destination):
     suite = tmp_path / "test_live.py"
     suite.write_text(
@@ -37,13 +37,14 @@ def test_first_failure_is_available_while_running(tmp_path, destination):
     report = tmp_path / "report.jsonl"
     stdout, stderr = tmp_path / "stdout", tmp_path / "stderr"
     target = str(report) if destination == "file" else destination
-    observed = {"file": report, "stdout": stdout, "stderr": stderr}[destination]
+    observed = {"default": stdout, "file": report, "stdout": stdout, "stderr": stderr}[destination]
     env = dict(os.environ, PYTEST_DISABLE_PLUGIN_AUTOLOAD="1",
                PYTHONPATH=str(ROOT / "src"), PYTHONIOENCODING="utf-8")
     for key in ("PYTEST_ADDOPTS", "PYTEST_PLUGINS"):
         env.pop(key, None)
+    flags = ["--context"] if destination == "default" else ["--context-output", f"jsonl={target}"]
     command = [sys.executable, "-m", "pytest", "-p", "pytest_context.plugin",
-               "-p", "no:cacheprovider", "-q", "--context-output", f"jsonl={target}", str(suite)]
+               "-p", "no:cacheprovider", "-q", *flags, str(suite)]
     with stdout.open("wb") as out, stderr.open("wb") as err:
         process = subprocess.Popen(command, cwd=tmp_path, env=env, stdout=out, stderr=err)
         try:
@@ -70,3 +71,6 @@ def test_first_failure_is_available_while_running(tmp_path, destination):
     records = read_events(observed)
     assert [r["event"] for r in records] == ["run_start", "failure", "run_end"]
     assert records[-1]["passed"] == records[-1]["failed"] == 1
+    if destination == "default":
+        assert not (tmp_path / ".pytest-context").exists()
+        assert not report.exists()

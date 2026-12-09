@@ -1,0 +1,64 @@
+name: Terminal captures
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'benchmarks/capture_terminal.py'
+      - 'benchmarks/run.py'
+      - '.github/workflows/terminal-captures.yml'
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        reporter: [pytest, pytest-compact, pytest-json-ctrf, pytest-json-report, pytest-reportlog, pytest-receptor, pytest-agent-digest, pytest-instafail, pytest-context]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xterm xvfb xauth xdotool imagemagick fonts-dejavu-core
+      - run: python benchmarks/run.py --reporter ${{ matrix.reporter }} --scenario success --scenario failure --color yes
+      - run: xvfb-run -a -s '-screen 0 1920x2400x24' python benchmarks/capture_terminal.py --results benchmarks/results --out captures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: terminal-${{ matrix.reporter }}
+          path: |
+            captures/
+            benchmarks/results/${{ matrix.reporter }}/
+            benchmarks/results/summary.json
+  publish:
+    needs: capture
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/terminal-captures'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: terminal-*
+          path: downloaded
+      - name: Copy captures
+        shell: bash
+        run: |
+          for folder in downloaded/terminal-*/captures/*; do
+            test -d "$folder"
+            name=$(basename "$folder")
+            mkdir -p "screenshots/baseline/$name"
+            find "screenshots/baseline/$name" -maxdepth 1 -name '*.png' -delete
+            cp "$folder"/*.png "screenshots/baseline/$name/"
+          done
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add screenshots/baseline
+          if ! git diff --cached --quiet; then
+            git commit -m "docs: capture actual success and failure terminal output"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
