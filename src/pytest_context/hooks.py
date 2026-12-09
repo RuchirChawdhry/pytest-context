@@ -1,0 +1,71 @@
+"""Capture the final pytest outcome and retain failure-first evidence."""
+from collections import Counter
+import pytest
+from .collectors.exceptions import exception_record, report_error
+from .collectors.streams import streams
+from .models import Run
+from .processors.fingerprints import fingerprint
+from .renderers.text import failure_text
+
+
+class Reporter:
+    # Keep session state isolated from other pytest invocations.
+    def __init__(self, config, storage):
+        self.config = config
+        self.storage = storage
+        self.run = Run()
+        self.outcomes = {}
+        self.collection_errors = 0
+        self.limit = config.getoption("context_max_chars")
+
+    # Record run metadata before collection starts.
+    def pytest_sessionstart(self, session):
+        self.storage.write(self.run.event("run_start", pytest=pytest.__version__))
+
+    # Capture live exception details before frame objects disappear.
+    @pytest.hookimpl(wrapper=True, tryfirst=True)
+    def pytest_runtest_makereport(self, item, call):
+        report = yield
+        if report.failed and call.excinfo is not None:
+            report.context_error = exception_record(call.excinfo.value, self.config)
+        return report
+
+    # Track test outcomes by node ID, counting teardown failures only once.
+    def pytest_runtest_logreport(self, report):
+        current = self.outcomes.get(report.nodeid)
+        if report.failed:
+            self.outcomes[report.nodeid] = "failed"
+            self.failure(report, report.when)
+        elif current != "failed" and (report.skipped or report.when == "call"):
+            self.outcomes[report.nodeid] = "skipped" if report.skipped else "passed"
+
+    # Report broken imports and other collection failures independently.
+    def pytest_collectreport(self, report):
+        if report.failed:
+            self.collection_errors += 1
+            self.failure(report, "collection")
+
+    # Emit every failed phase immediately; grouping never drops occurrences.
+    def failure(self, report, phase):
+        error = getattr(report, "context_error", None) or report_error(report, self.limit)
+        group = fingerprint(report.nodeid, phase, error)
+        self.run.failures += 1
+        self.run.groups[group] = self.run.groups.get(group, 0) + 1
+        payload = {"nodeid": report.nodeid, "phase": phase, "fingerprint": group,
+                   "first_failure": self.run.failures == 1, "error": error}
+        if not self.config.getoption("context_no_streams"):
+            payload["streams"] = streams(report, self.limit)
+        event = self.run.event("failure", **payload)
+        self.storage.write(event)
+        if self.config.getoption("context_live"):
+            terminal = self.config.pluginmanager.getplugin("terminalreporter")
+            if terminal:
+                terminal.write_line(failure_text(event))
+
+    # Preserve pytest's exit status and distinguish failed tests from failed phases.
+    def pytest_sessionfinish(self, session, exitstatus):
+        counts = Counter(self.outcomes.values())
+        self.storage.write(self.run.event("run_end", exit_code=int(exitstatus),
+            collected=session.testscollected, passed=counts["passed"], failed=counts["failed"],
+            skipped=counts["skipped"], collection_errors=self.collection_errors,
+            failure_events=self.run.failures, groups=self.run.groups))

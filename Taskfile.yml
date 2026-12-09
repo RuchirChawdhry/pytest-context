@@ -1,0 +1,14 @@
+version: '3'
+tasks:
+  install:
+    cmds:
+      - python -m pip install -e .
+  test:
+    cmds:
+      - python -m pytest
+  demo:
+    cmds:
+      - python -m pytest --context --context-live --tb=no benchmarks/synthetic/failure_cases.py
+  benchmark:
+    cmds:
+      - python benchmarks/run.py
