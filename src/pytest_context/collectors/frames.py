@@ -4,6 +4,7 @@ from pathlib import Path
 from ..processors.budget import clip
 from .source import function_source
 from .arguments import arguments
+from ..config import frame_limit
 from ..processors.relevance import project_frame, select_frames
 
 
@@ -59,4 +60,4 @@ def frames(tb, root, config, hidden=()):
         tb = tb.tb_next
     if terminal is not None and terminal["scope"] == "external":
         result.append(terminal)
-    return select_frames(result, 8) or ([fallback] if fallback else [])
+    return select_frames(result, frame_limit(config)) or ([fallback] if fallback else [])

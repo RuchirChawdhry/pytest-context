@@ -1,7 +1,7 @@
 """Pytest entry point."""
 import sys
 import pytest
-from .config import add_options, enabled, outputs
+from .config import add_options, enabled, outputs, apply_verbosity
 from .hooks import Reporter
 from .storage import Storage
 
@@ -16,6 +16,7 @@ def pytest_addoption(parser):
 def pytest_configure(config):
     if not enabled(config):
         return
+    apply_verbosity(config)
     if config.getoption("context_max_chars") < 64:
         raise pytest.UsageError("--context-max-chars must be at least 64")
     if hasattr(config, "workerinput") or config.getoption("numprocesses", default=None) not in (None, 0, "0"):
