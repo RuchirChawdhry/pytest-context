@@ -18,6 +18,7 @@ FIELDS = frozenset(
         "related_calls",
         "chains",
         "parameters",
+        "fixtures",
     )
 )
 ALIASES = {"log": "logging", "frames": "traceback"}
@@ -75,6 +76,8 @@ def project(event, include=None, exclude=None):
                 if not keep(name):
                     for key in keys:
                         frame.pop(key, None)
+        if not keep("fixtures"):
+            error.pop("fixtures", None)
         if not keep("parameters"):
             error.pop("parameters", None)
         elif "parameters" in error and not keep("arguments"):

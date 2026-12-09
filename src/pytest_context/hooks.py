@@ -8,6 +8,7 @@ import pytest
 from .collectors.assertions import AssertionCapture
 from .collectors.calls import CallCapture
 from .collectors.exceptions import from_exception_info, report_error
+from .collectors.fixtures import fixture_context, fixture_definition
 from .collectors.parameters import parameters
 from .collectors.streams import streams
 from .collectors.subtests import Subtests, is_subtest
@@ -16,7 +17,7 @@ from .processors.budget import bound_event
 from .processors.fields import project
 from .processors.fingerprints import fingerprint, source_fingerprint
 from .renderers.text import failure_text
-from .state import FIELDS, REDACTOR
+from .state import FIELDS, REDACTOR, FIXTURE_FAILURES
 
 
 class Reporter:
@@ -36,6 +37,7 @@ class Reporter:
         self.limit = config.getoption("context_max_chars")
         self.assertions = AssertionCapture(self.limit)
         self.calls = CallCapture(config)
+        self.active_item = None
 
     # Record run metadata before collection starts.
     def pytest_sessionstart(self, session):
@@ -54,6 +56,28 @@ class Reporter:
     def pytest_assertrepr_compare(self, config, op, left, right):
         self.assertions.observe(op, left, right)
 
+    # Scope observed fixture setup errors to the active pytest item.
+    @pytest.hookimpl(wrapper=True, tryfirst=True)
+    def pytest_runtest_protocol(self, item, nextitem):
+        self.active_item = item
+        item.stash[FIXTURE_FAILURES] = []
+        try:
+            return (yield)
+        finally:
+            self.active_item = None
+
+    # Observe real fixture setup through the native hook; never call a fixture twice.
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(self, fixturedef, request):
+        try:
+            return (yield)
+        except BaseException:
+            if self.active_item is not None:
+                failures = self.active_item.stash[FIXTURE_FAILURES]
+                if len(failures) < 8:
+                    failures.append(fixture_definition(fixturedef, self.config.rootpath.resolve(), self.limit))
+            raise
+
     # Observe returned project calls without replacing pytest's test execution.
     @pytest.hookimpl(wrapper=True, tryfirst=True)
     def pytest_runtest_call(self, item):
@@ -68,6 +92,9 @@ class Reporter:
             if report.failed and call.excinfo is not None:
                 exc = call.excinfo.value
                 report.context_error = from_exception_info(call.excinfo, self.config)
+                fixture_info = fixture_context(item, item.stash.get(FIXTURE_FAILURES, []), self.limit)
+                if fixture_info["requested"] or fixture_info.get("setup_failures"):
+                    report.context_error["fixtures"] = fixture_info
                 param = parameters(item, self.config)
                 if param is not None:
                     report.context_error["parameters"] = param

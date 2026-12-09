@@ -18,6 +18,11 @@ def error_lines(error):
             lines.append(relation.upper())
             lines.extend(error_lines(error[relation]))
     lines.append(f"{error['type']}: {error['message']}")
+    if "fixtures" in error:
+        fixture_info = error["fixtures"]
+        lines.append("  Requested fixtures: " + ", ".join(fixture_info["requested"]))
+        for entry in fixture_info.get("setup_failures", []):
+            lines.append(f"  Fixture setup failed: {entry['name']} ({entry['scope']})")
     if "parameters" in error:
         param = error["parameters"]
         lines.append("  Parameter set: " + param["id"])
