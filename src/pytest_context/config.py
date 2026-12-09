@@ -10,11 +10,11 @@ ALIASES = {"ctrf": "json-ctrf", "yml": "yaml", "txt": "text", "md": "markdown"}
 # Preserve existing flags and expose repeatable format/destination pairs.
 def add_options(parser):
     group = parser.getgroup("context")
-    group.addoption("--context", action="store_true", help="Write agent failure context")
+    group.addoption("--context", action="store_true", help="Stream agent failure context as JSONL to stdout")
     group.addoption("--context-format", default=None, help="Report format: " + ", ".join(FORMATS))
-    group.addoption("--context-file", default=None, help="Output path, stdout or stderr")
+    group.addoption("--context-file", default=None, help="Output path, stdout (default), - or stderr")
     group.addoption("--context-output", action="append", default=[], metavar="FORMAT=DEST",
-                    help="Repeatable output; DEST is path, stdout or stderr")
+                    help="Repeatable output; DEST is path, stdout, - or stderr")
     group.addoption("--context-history", metavar="PATH", default=None, help="Compare with and update a failure history file")
     group.addoption("--context-live", action="store_true", help="Show compact failures immediately")
     group.addoption("--context-no-source", action="store_true", help="Exclude function source")
@@ -46,7 +46,9 @@ def outputs(config):
         name = ALIASES.get(name.lower(), name.lower())
         if name not in FORMATS:
             raise pytest.UsageError(f"unknown context format: {name}")
-        target = target or f".pytest-context/report.{FORMATS[name]}"
+        target = "stdout" if target in (None, "-") else target
+        if not target:
+            raise pytest.UsageError("context destination must not be empty")
         if target not in ("stdout", "stderr"):
             target = (Path(config.invocation_params.dir) / target).resolve()
         if target in seen:
