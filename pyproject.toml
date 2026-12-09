@@ -13,13 +13,18 @@ readme = "README.md"
 
 [project.optional-dependencies]
 parallel = ["pytest-xdist>=3.6,<4"]
-test = ["pytest-xdist>=3.6,<4"]
+test = ["pytest-xdist>=3.6,<4", "jsonschema>=4.18,<5"]
+validation = ["jsonschema>=4.18,<5"]
+tokens = ["tiktoken>=0.8,<1"]
 
 [project.entry-points.pytest11]
 context = "pytest_context.plugin"
 
 [project.scripts]
 pytest-context = "pytest_context.cli:main"
+
+[tool.setuptools.package-data]
+pytest_context = ["event.schema.json"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

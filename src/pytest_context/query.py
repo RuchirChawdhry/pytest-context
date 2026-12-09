@@ -36,16 +36,18 @@ def select(
     phase=None,
     limit=None,
     fields=None,
+    group_by="fingerprint",
 ):
     from fnmatch import fnmatchcase
 
     from .processors.fields import project
 
     count = 0
+    seen = set()
     if limit == 0:
         return
     for event in records:
-        if command in ("first", "failures", "errors"):
+        if command in ("first", "failures", "errors", "unique"):
             if event.get("event") != "failure":
                 continue
             if fingerprint and fingerprint not in (
@@ -59,6 +61,19 @@ def select(
                 continue
             if path and not any(fnmatchcase(p, path) for p in paths(event["error"])):
                 continue
+            if command == "unique":
+                group = (
+                    event.get("source_fingerprint")
+                    if group_by == "source"
+                    else event.get("fingerprint")
+                )
+                group = group or event.get("fingerprint") or (
+                    event.get("nodeid"), event.get("phase")
+                )
+                key = (event.get("run_id"), group)
+                if key in seen:
+                    continue
+                seen.add(key)
             yield project(event, fields)
             count += 1
             if command == "first" or (limit is not None and count >= limit):
@@ -78,5 +93,5 @@ def select(
                     )
                 yield from event["delta"].get(command, [])[:limit]
             return
-    if command not in ("first", "failures", "errors"):
+    if command not in ("first", "failures", "errors", "unique"):
         raise ValueError("report has no completed run summary")
