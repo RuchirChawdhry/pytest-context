@@ -23,7 +23,8 @@ class CallCapture:
     # Cache path classification because profiling sees every Python call.
     def project_path(self, code):
         if code not in self.paths:
-            path = relative(code.co_filename, self.root)
+            path = (None if code.co_filename.startswith("<") else
+                    relative(code.co_filename, self.root))
             if path and any(part in (".venv", "venv", "site-packages", "pytest_context") for part in Path(path).parts):
                 path = None
             if len(self.paths) >= 2048:
@@ -44,6 +45,11 @@ class CallCapture:
         if any(part in ("tests", "test") for part in Path(path).parts) or Path(path).name.startswith("test_") or Path(path).stem.endswith("_test"):
             return
         snapshot = arguments(frame, self.limit) if self.config.getoption("context_args") else {}
+        # Repeated calls must not evict unrelated production functions.
+        for previous in tuple(self.recent):
+            if previous[0] is code:
+                self.recent.remove(previous)
+                break
         self.recent.append((code, path, snapshot))
 
     # Never replace a debugger/profiler already active in this thread.

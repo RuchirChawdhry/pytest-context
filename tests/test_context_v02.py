@@ -43,6 +43,7 @@ def test_context_capabilities(tmp_path):
     failures = {e["nodeid"].split("::")[-1]: e for e in events if e["event"] == "failure"}
     assert len(failures) == 3
     error = failures["test_returned"]["error"]
+    assert any(c["function"] == "compute" for c in error["related_calls"]), error
     call = next(c for c in error["related_calls"] if c["function"] == "compute")
     assert "def compute(" in call["source"]
     assert call["arguments_at_entry"]["n"]["value"] == 2

@@ -1,5 +1,6 @@
 """Capture real operands during pytest assertion rewriting, without reevaluation."""
 import ast
+import dis
 import linecache
 import math
 import sys
@@ -100,27 +101,32 @@ def assertion_site():
                 and frame.f_code.co_name == "_call_reprcompare"):
             caller = frame.f_back
             if caller is not None:
-                return caller, caller.f_lineno
+                return caller, caller.f_lineno, caller.f_lasti
             return None
         frame = frame.f_back
     return None
 
 
-# Rewriting can assign different bytecode locations to the comparison and raise.
-def same_assertion(frame, observed_line, failure_line):
+# Match the actual assertion, not a caught comparison earlier in the same frame.
+def same_assertion(frame, observed_line, failure_line, observed_offset, failure_offset):
+    if observed_offset >= failure_offset:
+        return False
+    # Pytest's generated instructions may have different line mappings across versions.
+    # A prior raise between the comparison hook and the terminal raise is not evidence
+    # for this exception, even if both statements occupy the same source line.
+    if any(ins.opname in ("RAISE_VARARGS", "RERAISE")
+           for ins in dis.get_instructions(frame.f_code)
+           if observed_offset < ins.offset < failure_offset):
+        return False
     if observed_line == failure_line:
         return True
     try:
         tree = ast.parse("".join(linecache.getlines(frame.f_code.co_filename)))
     except (OSError, SyntaxError, ValueError):
         return False
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Assert):
-            end = node.end_lineno or node.lineno
-            if node.lineno <= failure_line <= end:
-                if observed_line is None or observed_line <= 0 or node.lineno <= observed_line <= end:
-                    return True
-    return False
+    return any(isinstance(node, ast.Assert)
+               and node.lineno <= failure_line <= (node.end_lineno or node.lineno)
+               for node in ast.walk(tree))
 
 
 # Snapshot real operands immediately, before mutable application objects change.
@@ -146,8 +152,8 @@ class AssertionCapture:
     def observe(self, op, left, right, explanations):
         site = assertion_site()
         if site is not None:
-            frame, line = site
-            self.pending.append((frame, line, comparison(op, left, right, explanations, self.limit)))
+            frame, line, offset = site
+            self.pending.append((frame, line, offset, comparison(op, left, right, explanations, self.limit)))
             self.pending = self.pending[-8:]
 
     # Attach only comparisons belonging to the terminal assertion traceback frame.
@@ -158,9 +164,9 @@ class AssertionCapture:
             tb = exc.__traceback__
             while tb is not None and tb.tb_next is not None:
                 tb = tb.tb_next
-            matches = [record for frame, line, record in self.pending
-                       if tb is not None and frame is tb.tb_frame and same_assertion(frame, line, tb.tb_lineno)
-                       and (message.startswith("assert ") or "\nassert " in message)]
+            matches = [record for frame, line, offset, record in self.pending
+                       if tb is not None and frame is tb.tb_frame
+                       and same_assertion(frame, line, tb.tb_lineno, offset, tb.tb_lasti)]
             result = {"kind": "comparison" if matches else "assertion",
                       "explanation": message}
             if matches:
