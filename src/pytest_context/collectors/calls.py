@@ -1,11 +1,14 @@
 """Observe bounded, distinct project calls inside pytest's native call phase."""
 
+import dis
+import inspect
 import sys
 from collections import OrderedDict
 from contextlib import contextmanager
 from pathlib import Path
 
 from .arguments import arguments
+from .assertions import operand
 from .frames import relative
 from .source import function_source
 
@@ -26,6 +29,9 @@ class CallCapture:
         self.test_code = None
         self.include_args = config.getoption("context_args")
         self.status = "disabled"
+        self.include_returns = config.getoption("context_returns")
+        self.active = {}
+        self.return_offsets = {}
 
     # Reject interpreter-generated filenames before resolving any real paths.
     def project_path(self, code):
@@ -61,6 +67,10 @@ class CallCapture:
 
     # Observe actual entries; direct calls are given a separate retention budget.
     def observe(self, frame, event, arg):
+        if event == "return":
+            if self.include_returns:
+                self.observe_return(frame, arg)
+            return
         if event != "call":
             return
         code = frame.f_code
@@ -80,15 +90,58 @@ class CallCapture:
             caller.f_code is self.test_code
             or self.project_path(caller.f_code) == self.test_path
         )
-        snapshot = arguments(frame, self.limit) if self.include_args else {}
+        snapshot = {}
+        if self.include_args:
+            snapshot["arguments_at_entry"] = arguments(frame, self.limit)
+        if caller is not None:
+            caller_path = self.project_path(caller.f_code)
+            if caller_path:
+                snapshot["caller"] = {
+                    "file": caller_path,
+                    "function": caller.f_code.co_name,
+                    "line": caller.f_lineno,
+                }
+        if self.include_returns:
+            # Frames are never retained. Suspensions are not ordinary returns.
+            flags = (
+                inspect.CO_GENERATOR | inspect.CO_COROUTINE | inspect.CO_ASYNC_GENERATOR
+            )
+            if code.co_flags & flags:
+                snapshot["return_status"] = "suspending_function"
+            elif len(self.active) < 256:
+                snapshot["return_status"] = "not_observed"
+                self.active[id(frame)] = snapshot
+            else:
+                snapshot["return_status"] = "capture_limit"
         self.remember(self.recent, code, path, snapshot)
         if direct:
             self.remember(self.direct, code, path, snapshot)
+
+    # Profile return events also fire on exceptional exits; inspect the opcode.
+    def observe_return(self, frame, value):
+        snapshot = self.active.pop(id(frame), None)
+        if snapshot is None:
+            return
+        code = frame.f_code
+        if code not in self.return_offsets:
+            if len(self.return_offsets) >= 4096:
+                self.return_offsets.clear()
+            self.return_offsets[code] = {
+                instruction.offset
+                for instruction in dis.get_instructions(code)
+                if instruction.opname in ("RETURN_VALUE", "RETURN_CONST")
+            }
+        if frame.f_lasti in self.return_offsets[code]:
+            snapshot["return_status"] = "returned"
+            snapshot["returned"] = operand(value, min(self.limit, 300))
+        else:
+            snapshot["return_status"] = "unwound_or_unknown"
 
     # Reset both retention buffers between tests.
     def clear(self):
         self.recent.clear()
         self.direct.clear()
+        self.active.clear()
 
     # Never replace an already installed profiler.
     @contextmanager
@@ -96,7 +149,11 @@ class CallCapture:
         self.clear()
         self.test_path = relative(str(item.path), self.root)
         self.test_code = getattr(getattr(item, "function", None), "__code__", None)
-        if self.config.getoption("context_no_source") and not self.include_args:
+        if (
+            self.config.getoption("context_no_source")
+            and not self.include_args
+            and not self.include_returns
+        ):
             self.status = "disabled"
             yield
             return
@@ -131,8 +188,7 @@ class CallCapture:
                 }
                 if not self.config.getoption("context_no_source"):
                     record.update(function_source(code, self.limit))
-                if self.include_args:
-                    record["arguments_at_entry"] = snapshot
+                record.update(snapshot)
                 result.append(record)
                 if len(result) == MAX_REPORT:
                     return result
