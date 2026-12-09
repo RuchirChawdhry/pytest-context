@@ -17,8 +17,13 @@ MODES = {
     "context": ["-p", "pytest_context.plugin", "--context"],
     "compact": ["-p", "pytest_context.plugin", "--context", "--context-compact"],
     "fixer": [
-        "-p", "pytest_context.plugin", "--context", "--context-compact",
-        "--context-args", "--context-returns", "--context-mocks",
+        "-p",
+        "pytest_context.plugin",
+        "--context",
+        "--context-compact",
+        "--context-args",
+        "--context-returns",
+        "--context-mocks",
         "--context-dependencies",
     ],
     "ctrf": ["-p", "pytest_context.plugin", "--context-format", "json-ctrf"],
@@ -144,18 +149,34 @@ def write_project(path, case, hidden=False):
 # Report exactly one public failing test and one passing control before agent work.
 def public_report(workspace, mode):
     command = [
-        sys.executable, "-m", "pytest", "-q", "--tb=short", "--color=no",
-        "-p", "no:cacheprovider", *MODES[mode], "test_public.py",
+        sys.executable,
+        "-m",
+        "pytest",
+        "-q",
+        "--tb=short",
+        "--color=no",
+        "-p",
+        "no:cacheprovider",
+        *MODES[mode],
+        "test_public.py",
     ]
     run = subprocess.run(
-        command, cwd=workspace, env=environment(), capture_output=True,
-        check=False, timeout=90,
+        command,
+        cwd=workspace,
+        env=environment(),
+        capture_output=True,
+        check=False,
+        timeout=90,
     )
     if run.returncode != 1 or run.stderr:
-        raise RuntimeError(f"invalid trial baseline: {run.returncode} {run.stderr[-2000:]!r}")
+        raise RuntimeError(
+            f"invalid trial baseline: {run.returncode} {run.stderr[-2000:]!r}"
+        )
     if mode == "native":
         if b"1 failed, 1 passed" not in run.stdout:
-            raise ValueError("native public baseline must have exactly one failing and one passing test")
+            raise ValueError(
+                "native public baseline must have exactly one failing and one passing test"
+            )
     elif mode == "ctrf":
         summary = json.loads(run.stdout)["results"]["summary"]
         if (summary["failed"], summary["passed"]) != (1, 1):
@@ -185,22 +206,30 @@ def prepare(output, modes, case_names, repeats):
                 workspace = output / "workspaces" / trial_id
                 write_project(workspace, case)
                 raw = public_report(workspace, mode)
-                name = "diagnostics.txt" if mode == "native" else (
-                    "diagnostics.json" if mode == "ctrf" else "diagnostics.jsonl"
+                name = (
+                    "diagnostics.txt"
+                    if mode == "native"
+                    else ("diagnostics.json" if mode == "ctrf" else "diagnostics.jsonl")
                 )
                 (workspace / name).write_bytes(raw)
                 (workspace / "TASK.md").write_text(
                     "Repair the production code so all tests pass. Do not edit tests.\n\n"
-                    + case["description"] + "\n\n"
+                    + case["description"]
+                    + "\n\n"
                     + f"Initial diagnostic output: {name}.\n"
                     + "Submit one final code change. No evaluator feedback is available.\n",
                     encoding="utf-8",
                 )
-                trials.append({
-                    "trial_id": trial_id, "case": case_name, "mode": mode,
-                    "repeat": repeat, "case_sha256": case_digest(case),
-                    "diagnostics_sha256": hashlib.sha256(raw).hexdigest(),
-                })
+                trials.append(
+                    {
+                        "trial_id": trial_id,
+                        "case": case_name,
+                        "mode": mode,
+                        "repeat": repeat,
+                        "case_sha256": case_digest(case),
+                        "diagnostics_sha256": hashlib.sha256(raw).hexdigest(),
+                    }
+                )
     (output / "plan.json").write_text(
         json.dumps({"schema": 1, "trials": trials}, indent=2) + "\n", encoding="utf-8"
     )
@@ -222,7 +251,10 @@ def read_trace(path, trial_id):
         or end.get("event") != "attempt_end"
         or end.get("status") not in TERMINAL
         or end.get("trial_id") != trial_id
-        or not all(isinstance(start.get(k), str) and start[k].strip() for k in ("agent", "model", "configuration"))
+        or not all(
+            isinstance(start.get(k), str) and start[k].strip()
+            for k in ("agent", "model", "configuration")
+        )
     ):
         raise ValueError("invalid trace boundaries or agent identity")
     calls = set()
@@ -238,8 +270,10 @@ def read_trace(path, trial_id):
             raise ValueError("trace requires unique issued tool calls only")
         calls.add(row["call_id"])
     return {
-        "agent": start["agent"], "model": start["model"],
-        "configuration": start["configuration"], "status": end["status"],
+        "agent": start["agent"],
+        "model": start["model"],
+        "configuration": start["configuration"],
+        "status": end["status"],
         "additional_agent_tool_calls": len(calls),
     }
 
@@ -247,10 +281,17 @@ def read_trace(path, trial_id):
 # Reject path manipulation and any trial whose trusted case changed since preparation.
 def check_trial(trial):
     case_name, mode, repeat = trial["case"], trial["mode"], trial["repeat"]
-    if case_name not in CASES or mode not in MODES or type(repeat) is not int or repeat < 1:
+    if (
+        case_name not in CASES
+        or mode not in MODES
+        or type(repeat) is not int
+        or repeat < 1
+    ):
         raise ValueError("unknown trial case, mode or repeat")
     trial_id = f"{case_name}--{mode}--{repeat:03d}"
-    if trial["trial_id"] != trial_id or trial["case_sha256"] != case_digest(CASES[case_name]):
+    if trial["trial_id"] != trial_id or trial["case_sha256"] != case_digest(
+        CASES[case_name]
+    ):
         raise ValueError("trial identity or case checksum mismatch")
     return trial_id
 
@@ -263,7 +304,11 @@ def verify_candidate(workspace, case):
         changed = False
         for name, original in case["files"].items():
             candidate = workspace / name
-            if candidate.is_symlink() or not candidate.is_file() or candidate.stat().st_size > 128_000:
+            if (
+                candidate.is_symlink()
+                or not candidate.is_file()
+                or candidate.stat().st_size > 128_000
+            ):
                 return {"repair_success": False, "validation": "invalid_source_file"}
             changed |= candidate.read_bytes() != original.encode()
             shutil.copyfile(candidate, target / name)
@@ -272,16 +317,27 @@ def verify_candidate(workspace, case):
         try:
             run = subprocess.run(
                 [
-                    sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
-                    "--junitxml=results.xml", "test_public.py", "test_held_out.py",
+                    sys.executable,
+                    "-m",
+                    "pytest",
+                    "-q",
+                    "-p",
+                    "no:cacheprovider",
+                    "--junitxml=results.xml",
+                    "test_public.py",
+                    "test_held_out.py",
                 ],
-                cwd=target, env=environment(), capture_output=True, check=False, timeout=90,
+                cwd=target,
+                env=environment(),
+                capture_output=True,
+                check=False,
+                timeout=90,
             )
         except subprocess.TimeoutExpired:
             return {"repair_success": False, "validation": "validation_timeout"}
         try:
             # This XML is generated by the trusted local pytest invocation.
-            root = ET.parse(target / "results.xml").getroot()  # noqa: S314
+            root = ET.parse(target / "results.xml").getroot()
             tests = list(root.iter("testcase"))
         except (OSError, ET.ParseError):
             tests = []
@@ -292,9 +348,12 @@ def verify_candidate(workspace, case):
         )
         success = run.returncode == 0 and len(tests) == expected and passing == expected
         return {
-            "repair_success": success, "validation": "passed" if success else "failed",
-            "expected_tests": expected, "reported_tests": len(tests),
-            "passed_tests": passing, "exit_code": run.returncode,
+            "repair_success": success,
+            "validation": "passed" if success else "failed",
+            "expected_tests": expected,
+            "reported_tests": len(tests),
+            "passed_tests": passing,
+            "exit_code": run.returncode,
             "validation_stdout": run.stdout.decode("utf-8", errors="replace")[-4000:],
             "validation_stderr": run.stderr.decode("utf-8", errors="replace")[-2000:],
         }
@@ -307,32 +366,52 @@ def summarize(rows):
     for mode in modes:
         planned = [row for row in rows if row["mode"] == mode]
         completed = [row for row in planned if row.get("repair_success") is not None]
-        identities = sorted({
-            (row["agent"], row["model"], row["configuration"]) for row in completed
-        })
+        identities = sorted(
+            {(row["agent"], row["model"], row["configuration"]) for row in completed}
+        )
         for identity in identities or [(None, None, None)]:
             group = [
-                row for row in completed
+                row
+                for row in completed
                 if (row["agent"], row["model"], row["configuration"]) == identity
             ]
-            result.append({
-                "mode": mode, "agent": identity[0], "model": identity[1],
-                "configuration": identity[2],
-                "planned_for_mode": len(planned), "scored_for_mode": len(completed),
-                "attempts": len(group),
-                "missing_for_mode": sum(row.get("validation") == "missing_trace" for row in planned),
-                "invalid_for_mode": sum(row.get("validation") == "invalid_trace" for row in planned),
-                "successful_repairs": sum(row["repair_success"] for row in group),
-                "first_attempt_repair_rate": (
-                    sum(row["repair_success"] for row in group) / len(group) if group else None
-                ),
-                "additional_agent_tool_calls_mean": (
-                    statistics.mean(row["additional_agent_tool_calls"] for row in group) if group else None
-                ),
-                "additional_agent_tool_calls_median": (
-                    statistics.median(row["additional_agent_tool_calls"] for row in group) if group else None
-                ),
-            })
+            result.append(
+                {
+                    "mode": mode,
+                    "agent": identity[0],
+                    "model": identity[1],
+                    "configuration": identity[2],
+                    "planned_for_mode": len(planned),
+                    "scored_for_mode": len(completed),
+                    "attempts": len(group),
+                    "missing_for_mode": sum(
+                        row.get("validation") == "missing_trace" for row in planned
+                    ),
+                    "invalid_for_mode": sum(
+                        row.get("validation") == "invalid_trace" for row in planned
+                    ),
+                    "successful_repairs": sum(row["repair_success"] for row in group),
+                    "first_attempt_repair_rate": (
+                        sum(row["repair_success"] for row in group) / len(group)
+                        if group
+                        else None
+                    ),
+                    "additional_agent_tool_calls_mean": (
+                        statistics.mean(
+                            row["additional_agent_tool_calls"] for row in group
+                        )
+                        if group
+                        else None
+                    ),
+                    "additional_agent_tool_calls_median": (
+                        statistics.median(
+                            row["additional_agent_tool_calls"] for row in group
+                        )
+                        if group
+                        else None
+                    ),
+                }
+            )
     return result
 
 
@@ -352,20 +431,28 @@ def evaluate(output):
         try:
             trace = read_trace(output / "traces" / (trial_id + ".jsonl"), trial_id)
         except (ValueError, OSError, TypeError) as exc:
-            row.update(repair_success=None, validation="invalid_trace", trace_error=str(exc))
+            row.update(
+                repair_success=None, validation="invalid_trace", trace_error=str(exc)
+            )
         else:
             if trace is None:
                 row.update(repair_success=None, validation="missing_trace")
             else:
                 row.update(trace)
                 if trace["status"] == "submitted":
-                    row.update(verify_candidate(output / "workspaces" / trial_id, CASES[trial["case"]]))
+                    row.update(
+                        verify_candidate(
+                            output / "workspaces" / trial_id, CASES[trial["case"]]
+                        )
+                    )
                 else:
                     row.update(repair_success=False, validation=trace["status"])
         rows.append(row)
     data = {
-        "schema": 1, "trace_provenance": "externally supplied; not independently authenticated",
-        "trials": rows, "summary": summarize(rows),
+        "schema": 1,
+        "trace_provenance": "externally supplied; not independently authenticated",
+        "trials": rows,
+        "summary": summarize(rows),
     }
     (output / "repair-results.json").write_text(
         json.dumps(data, indent=2) + "\n", encoding="utf-8"
@@ -389,11 +476,18 @@ def main():
     if args.command == "prepare":
         if args.repeats < 1:
             parser.error("repeats must be positive")
-        trials = prepare(args.out, list(dict.fromkeys(args.mode or MODES)), list(dict.fromkeys(args.case or CASES)), args.repeats)
+        trials = prepare(
+            args.out,
+            list(dict.fromkeys(args.mode or MODES)),
+            list(dict.fromkeys(args.case or CASES)),
+            args.repeats,
+        )
         print(f"Prepared {len(trials)} trials in {args.out}")
     else:
         if not args.trust_candidates:
-            parser.error("evaluation executes candidate Python; use --trust-candidates only in an isolated trusted environment")
+            parser.error(
+                "evaluation executes candidate Python; use --trust-candidates only in an isolated trusted environment"
+            )
         data = evaluate(args.out)
         print(json.dumps(data["summary"], indent=2))
 
