@@ -67,3 +67,21 @@ def test_redaction(tmp_path):
     assert "abc123" not in serialized
     assert "private-42" not in serialized
     assert "[redacted]" in serialized
+
+
+# Preserve the existing stdin workflow and drain limited streaming queries.
+def test_query_stdin(tmp_path):
+    import json
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+    (tmp_path / "test_fields.py").write_text("def test_bad():\n    raise TypeError('bad')\n")
+    _, records = run_suite(tmp_path)
+    command = [sys.executable, "-c", "from pytest_context.cli import main; raise SystemExit(main())",
+               "failures", "--limit", "1"]
+    env = dict(os.environ, PYTHONPATH=str(Path(__file__).resolve().parents[1] / "src"))
+    result = subprocess.run(command, input="".join(json.dumps(r) + "\n" for r in records),
+                            capture_output=True, text=True, env=env, timeout=30)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["error"]["type"] == "TypeError"

@@ -1,7 +1,7 @@
 """Project diagnostic evidence without changing pytest's execution or capture."""
 from copy import deepcopy
 
-FIELDS = frozenset(("assertion", "traceback", "source", "arguments", "locals",
+FIELDS = frozenset(("exception", "location", "assertion", "traceback", "source", "arguments", "locals",
                     "stdout", "stderr", "logging", "streams", "related_calls", "chains"))
 ALIASES = {"log": "logging", "frames": "traceback"}
 
@@ -27,7 +27,7 @@ def project(event, include=None, exclude=None):
         # Streams is a shorthand for the three pytest capture categories.
         return name not in excluded and (name in selected or
             (name in ("stdout", "stderr", "logging") and "streams" in selected))
-    if event.get("event") != "failure":
+    if event.get("event") != "failure" or (include is None and not excluded):
         return event
     result = deepcopy(event)
     def prune(error):

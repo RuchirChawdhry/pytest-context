@@ -69,6 +69,7 @@ def outputs(config):
 def enabled(config):
     return (config.getoption("context_format") is not None
             or config.getoption("context_file") is not None
+            or config.getoption("context_max_event_bytes") is not None
             or any(config.getoption(name) for name in
                    ("context", "context_output", "context_live", "context_history", "context_include", "context_exclude", "context_max_event_bytes", "context_redact", "context_redact_fields", "context_redact_pattern")))
 

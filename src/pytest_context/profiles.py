@@ -39,6 +39,7 @@ def validate(values):
 
 # Merge defaults, the selected profile, then actual CLI/addopts values.
 def apply_profiles(config):
+    from .config import enabled
     name = config.getoption("context_profile")
     path = config.rootpath / "pyproject.toml"
     try:
@@ -53,16 +54,23 @@ def apply_profiles(config):
         if name is not None:
             if name not in profiles:
                 raise ValueError(f"unknown context profile: {name}")
-            settings.update(validate(profiles[name]))
+            chosen = validate(profiles[name])
+            if chosen.get("context_output"):
+                settings.pop("context_format", None)
+                settings.pop("context_file", None)
+            if "context_format" in chosen or "context_file" in chosen:
+                settings.pop("context_output", None)
+            settings.update(chosen)
         # Destination modes are mutually exclusive. Explicit CLI mode replaces profile mode.
         if config.getoption("context_output"):
             settings.pop("context_format", None)
             settings.pop("context_file", None)
         if config.getoption("context_format") is not None or config.getoption("context_file") is not None:
             settings.pop("context_output", None)
-        for key, value in settings.items():
-            if config.getoption(key) is None:
-                setattr(config.option, key, value)
+        if name is not None or enabled(config) or settings.get("context") is True:
+            for key, value in settings.items():
+                if config.getoption(key) is None:
+                    setattr(config.option, key, value)
         # A profile is an explicit request, even if it contains only capture settings.
         if name is not None:
             config.option.context = True
