@@ -65,7 +65,7 @@ class Reporter:
         finally:
             self.assertions.clear()
             if report.when == "call":
-                self.calls.recent.clear()
+                self.calls.clear()
         return report
 
     # Track test outcomes by node ID, counting teardown failures only once.

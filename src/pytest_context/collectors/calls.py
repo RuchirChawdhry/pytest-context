@@ -1,5 +1,5 @@
-"""Observe recent project calls inside pytest's native call phase."""
-from collections import deque
+"""Observe bounded, distinct project calls inside pytest's native call phase."""
+from collections import OrderedDict
 from contextlib import contextmanager
 from pathlib import Path
 import sys
@@ -8,30 +8,48 @@ from .frames import relative
 from .arguments import arguments
 from .source import function_source
 
+MAX_RECENT = 16
+MAX_REPORT = 8
+
 
 class CallCapture:
-    # Retain bounded code identities, not live frames or returned values.
+    # Separate direct calls from other calls so noisy helpers cannot displace them.
     def __init__(self, config):
         self.config = config
         self.root = config.rootpath.resolve()
         self.limit = config.getoption("context_max_chars")
-        self.recent = deque(maxlen=16)
+        self.recent = OrderedDict()
+        self.direct = OrderedDict()
         self.paths = {}
         self.test_path = None
+        self.test_code = None
+        self.include_args = config.getoption("context_args")
         self.status = "disabled"
 
-    # Cache path classification because profiling sees every Python call.
+    # Reject interpreter-generated filenames before resolving any real paths.
     def project_path(self, code):
-        if code not in self.paths:
-            path = relative(code.co_filename, self.root)
-            if path and any(part in (".venv", "venv", "site-packages", "pytest_context") for part in Path(path).parts):
+        filename = code.co_filename
+        if not filename or filename.startswith("<"):
+            return None
+        if filename not in self.paths:
+            candidate = Path(filename)
+            path = relative(filename, self.root) if candidate.is_absolute() or candidate.is_file() else None
+            if path and (not (self.root / path).is_file()
+                         or any(part in (".venv", "venv", "site-packages", "pytest_context") for part in Path(path).parts)):
                 path = None
-            if len(self.paths) >= 2048:
+            if len(self.paths) >= 4096:
                 self.paths.clear()
-            self.paths[code] = path
-        return self.paths[code]
+            self.paths[filename] = path
+        return self.paths[filename]
 
-    # Record actual entry locations even when a function subsequently returns.
+    # Retain the latest snapshot of each distinct code object, with bounded memory.
+    def remember(self, records, code, path, snapshot):
+        records[code] = (path, snapshot)
+        records.move_to_end(code)
+        if len(records) > MAX_RECENT:
+            records.popitem(last=False)
+
+    # Observe actual entries; direct calls are given a separate retention budget.
     def observe(self, frame, event, arg):
         if event != "call":
             return
@@ -43,15 +61,26 @@ class CallCapture:
             return
         if any(part in ("tests", "test") for part in Path(path).parts) or Path(path).name.startswith("test_") or Path(path).stem.endswith("_test"):
             return
-        snapshot = arguments(frame, self.limit) if self.config.getoption("context_args") else {}
-        self.recent.append((code, path, snapshot))
+        caller = frame.f_back
+        direct = caller is not None and (caller.f_code is self.test_code or
+                                         self.project_path(caller.f_code) == self.test_path)
+        snapshot = arguments(frame, self.limit) if self.include_args else {}
+        self.remember(self.recent, code, path, snapshot)
+        if direct:
+            self.remember(self.direct, code, path, snapshot)
 
-    # Never replace a debugger/profiler already active in this thread.
+    # Reset both retention buffers between tests.
+    def clear(self):
+        self.recent.clear()
+        self.direct.clear()
+
+    # Never replace an already installed profiler.
     @contextmanager
     def phase(self, item):
-        self.recent.clear()
+        self.clear()
         self.test_path = relative(str(item.path), self.root)
-        if self.config.getoption("context_no_source") and not self.config.getoption("context_args"):
+        self.test_code = getattr(getattr(item, "function", None), "__code__", None)
+        if self.config.getoption("context_no_source") and not self.include_args:
             self.status = "disabled"
             yield
             return
@@ -68,20 +97,23 @@ class CallCapture:
             if sys.getprofile() is callback:
                 sys.setprofile(None)
 
-    # Materialize only the most recent distinct functions after failure.
+    # Prefer direct calls, then fill the remaining budget with recent distinct calls.
     def evidence(self):
         result = []
         seen = set()
-        for code, path, snapshot in reversed(self.recent):
-            if code in seen:
-                continue
-            seen.add(code)
-            record = {"file": path, "function": code.co_name, "line": code.co_firstlineno}
-            if not self.config.getoption("context_no_source"):
-                record.update(function_source(code, self.limit))
-            if self.config.getoption("context_args"):
-                record["arguments_at_entry"] = snapshot
-            result.append(record)
-            if len(result) == 8:
-                break
-        return list(reversed(result))
+        for records, direct in ((self.direct, True), (self.recent, False)):
+            for code in reversed(records):
+                if code in seen:
+                    continue
+                seen.add(code)
+                path, snapshot = records[code]
+                record = {"file": path, "function": code.co_name, "line": code.co_firstlineno,
+                          "direct_test_call": direct}
+                if not self.config.getoption("context_no_source"):
+                    record.update(function_source(code, self.limit))
+                if self.include_args:
+                    record["arguments_at_entry"] = snapshot
+                result.append(record)
+                if len(result) == MAX_REPORT:
+                    return result
+        return result
