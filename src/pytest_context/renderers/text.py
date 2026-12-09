@@ -76,7 +76,27 @@ def summary(document):
     return result
 
 
+# Report a successful run in one line without hiding skipped tests or history.
+def success_line(document):
+    start, end = document["events"][0], document["events"][-1]
+    seconds = max(0, end["timestamp_ms"] - start["timestamp_ms"]) / 1000
+    parts = [f'PASS {end["passed"]}/{end["collected"]} tests']
+    if end["skipped"]:
+        parts.append(f'{end["skipped"]} skipped')
+    parts.append(f"{seconds:.2f}s")
+    if "delta" in end:
+        delta = end["delta"]
+        parts.append("history: " + ", ".join(
+            f"{len(delta[key])} {key}"
+            for key in ("new", "persistent", "resolved", "changed", "not_run")
+        ))
+    return " · ".join(parts)
+
+
 # Provide a complete text report with no native pytest progress noise.
 def render(document):
+    end = document["events"][-1]
+    if end["exit_code"] == 0 and end["failure_events"] == 0:
+        return success_line(document) + "\n"
     blocks = [detail(e) for e in document["events"] if e["event"] == "failure"]
     return "\n\n".join(["pytest-context", *blocks, summary(document)]) + "\n"
