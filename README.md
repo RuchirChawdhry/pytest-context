@@ -67,10 +67,12 @@ uv sync --extra parallel
 uv run pytest -n 2 --context-output jsonl=stdout
 ```
 
-- Standard reports include up to eight distinct recently observed project functions, including functions that returned before an assertion failed. The call-phase observer is bounded and uses Python's current-thread profiling facility inside pytest's native execution hook. It does not reexecute functions, replace an existing profiler, observe background threads, or identify a definitive causal function. No-source disables it unless arguments were requested.
+- Standard reports include up to eight distinct observed project functions, prioritizing direct test calls, including functions that returned before an assertion failed. The call-phase observer is bounded and uses Python's current-thread profiling facility inside pytest's native execution hook. It does not reexecute functions, replace an existing profiler, observe background threads, or identify a definitive causal function. No-source disables it unless arguments were requested.
 - Arguments are opt-in. Entry snapshots are available for observed calls, and failure-time snapshots for visible project traceback frames. Custom objects are opaque, and sensitive argument names receive basic redaction. Source, assertion operands, output and node IDs can still contain secrets.
 - Minimal omits source/streams and keeps one traceback frame; standard retains up to eight and full up to 24. Per-field limits are 800/4000/16000 characters respectively unless explicitly overridden. Full does not enable sensitive arguments/locals.
 - Source groups use the terminal visible project location, exception type and phase, independently of the test-family fingerprint. All failures remain independent.
 - Optional history stores only failure identities and compares with the previous baseline. A previous failure is resolved only when the same phase passes; unrun/skipped entries remain unresolved. A different fingerprint in a failed phase is classified as changed (and the new fingerprint as new). Aborted runs do not replace the baseline; use a separate history file for concurrent invocations.
 - With xdist, workers enrich native pytest reports and the controller owns output, sequencing, summary and history. JSONL ordering reflects controller arrival order. Use the same plugin environment on all workers.
 
+
+Runtime overhead: see [benchmark instructions](benchmarks/README.md#native-pytest-overhead). CI publishes measurements for pytest 8 and 9 after compatibility checks pass.

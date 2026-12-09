@@ -35,3 +35,30 @@ jobs:
       - run: uv run --no-sync pytest -q
       - run: uv run --no-sync pytest-context --help
       - run: uv run --no-sync python benchmarks/run.py --reporter pytest-context --current-env
+
+  overhead:
+    needs: tests
+    runs-on: ubuntu-slim
+    strategy:
+      fail-fast: false
+      matrix:
+        pytest: ['8', '9']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d
+        with:
+          version: latest-known
+          require-checksums: true
+          python-version: '3.13'
+      - run: uv sync --extra test
+      - run: uv pip install "pytest==${{ matrix.pytest }}.*"
+      - name: Verify benchmark pytest version
+        env:
+          EXPECTED_PYTEST: ${{ matrix.pytest }}
+        run: uv run --no-sync python -c 'import os, pytest; assert pytest.__version__.split(".")[0] == os.environ["EXPECTED_PYTEST"]'
+      - run: uv run --no-sync python benchmarks/overhead.py --tests 100 --repeats 5
+      - run: cat benchmarks/results/overhead/overhead.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: overhead-pytest-${{ matrix.pytest }}
+          path: benchmarks/results/overhead/
