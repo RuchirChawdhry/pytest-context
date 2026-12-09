@@ -53,6 +53,7 @@ def render(document):
                     "collection_errors": collection,
                     **({"delta": end["delta"]} if "delta" in end else {}),
                     "source_groups": end.get("source_groups", {}),
+                    "outcomes": end.get("outcomes", {}),
                     **({"subtests": end["subtests"]} if "subtests" in end else {}),
                 }
             },

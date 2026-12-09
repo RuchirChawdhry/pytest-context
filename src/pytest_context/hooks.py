@@ -13,6 +13,7 @@ from .collectors.parameters import parameters
 from .collectors.streams import streams
 from .collectors.subtests import Subtests, is_subtest
 from .models import Run
+from .collectors.outcomes import category, counts as outcome_counts, update as update_outcome
 from .processors.budget import bound_event
 from .processors.fields import project
 from .processors.fingerprints import fingerprint, source_fingerprint
@@ -29,6 +30,7 @@ class Reporter:
         self.phases = {}
         self.run = Run()
         self.outcomes = {}
+        self.categories = {}
         self.durations = defaultdict(float)
         self.collection_errors = 0
         self.subtests = Subtests()
@@ -128,18 +130,20 @@ class Reporter:
                 self.failure(report, report.when, subtest=context)
             return
         self.durations[report.nodeid] += report.duration
+        native_category = category(report, self.config)
         aggregate = self.subtests.aggregate(report)
         if self.history is not None:
             self.phases[(report.nodeid, report.when)] = (
                 "passed" if aggregate else report.outcome
             )
+        update_outcome(self.categories, report.nodeid, "failed" if aggregate else native_category)
         if aggregate:
             self.outcomes[report.nodeid] = "failed"
             return
         current = self.outcomes.get(report.nodeid)
         if report.failed:
             self.outcomes[report.nodeid] = "failed"
-            self.failure(report, report.when)
+            self.failure(report, report.when, native_category=native_category)
         elif current != "failed" and (report.skipped or report.when == "call"):
             self.outcomes[report.nodeid] = "skipped" if report.skipped else "passed"
 
@@ -158,7 +162,7 @@ class Reporter:
             self.failure(report, "collection")
 
     # Emit every failed phase immediately; grouping never drops occurrences.
-    def failure(self, report, phase, subtest=None):
+    def failure(self, report, phase, subtest=None, native_category=None):
         error = getattr(report, "context_error", None) or report_error(
             report, self.limit
         )
@@ -172,6 +176,8 @@ class Reporter:
             "first_failure": self.run.failures == 1,
             "error": error,
         }
+        if native_category is not None:
+            payload["outcome"] = native_category
         if subtest is not None:
             payload["subtest"] = subtest
         worker = getattr(report, "worker_id", None)
@@ -206,6 +212,7 @@ class Reporter:
             if self.history is not None
             else {}
         )
+        extra["outcomes"] = outcome_counts(self.categories)
         if any(self.subtests.counts.values()):
             extra["subtests"] = dict(self.subtests.counts)
         self.storage.write(
