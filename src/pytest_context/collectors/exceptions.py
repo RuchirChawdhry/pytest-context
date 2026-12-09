@@ -2,6 +2,8 @@
 
 from itertools import islice
 
+import pytest
+
 try:
     from builtins import BaseExceptionGroup
 except ImportError:
@@ -16,6 +18,8 @@ from .frames import frames
 def exception_record(exc, config, seen=None, hidden=(), depth=0):
     seen = set() if seen is None else seen
     seen.add(id(exc))
+    if depth and exc.__traceback__ is not None:
+        hidden = hidden_frames(pytest.ExceptionInfo.from_exception(exc))
     limit = config.getoption("context_max_chars")
     try:
         message = clip(str(exc), limit)

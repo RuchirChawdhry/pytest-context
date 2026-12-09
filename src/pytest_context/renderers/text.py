@@ -112,6 +112,8 @@ def summary(document):
         f"{end['collection_errors']} collection errors; "
         f"{end['failure_events']} failure events; exit {end['exit_code']}"
     )
+    if end.get("outcomes"):
+        result += "\nOutcomes: " + ", ".join(f"{count} {status}" for status, count in sorted(end["outcomes"].items()))
     if "subtests" in end:
         result += "\nSubtests: " + ", ".join(
             f"{count} {status}" for status, count in end["subtests"].items()
@@ -139,6 +141,8 @@ def success_line(document):
     start, end = document["events"][0], document["events"][-1]
     seconds = max(0, end["timestamp_ms"] - start["timestamp_ms"]) / 1000
     parts = [f"PASS {end['passed']}/{end['collected']} tests"]
+    if any(status not in ("passed", "failed", "skipped") for status in end.get("outcomes", {})):
+        parts.append("outcomes: " + ", ".join(f"{count} {status}" for status, count in sorted(end["outcomes"].items())))
     if end.get("warning_count"):
         parts.append(f"warnings: {end['warning_count']}")
     if end["skipped"]:

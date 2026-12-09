@@ -147,6 +147,8 @@ class Reporter:
             return
         self.durations[report.nodeid] += report.duration
         native_category = category(report, self.config)
+        if report.outcome not in ("passed", "failed", "skipped"):
+            return
         aggregate = self.subtests.aggregate(report)
         if self.history is not None:
             self.phases[(report.nodeid, report.when)] = (
