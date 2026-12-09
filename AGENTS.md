@@ -7,4 +7,5 @@
 - Keep JSONL events independent; version schema changes and do not silently discard failures.
 - Treat source, output and local values as potentially sensitive. Document capture limitations.
 - Record architectural changes in docs/adr/ and validation results in docs/checkpoints/.
-- Run tests before committing; use small descriptive commits.
+- Follow commit-driven development (CDD): see [docs/cdd.md](docs/cdd.md) and the active commit plan.
+- Use ubuntu-slim exclusively in GitHub Actions. Do not add fixer-agent integration or comparative token-efficiency benchmarks.
