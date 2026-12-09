@@ -34,6 +34,14 @@ def error_lines(error):
         lines.append(f"  Comparison: {comp['operator']}")
         lines.append(f"    Left ({comp['left']['type']}): {comp['left']['repr']}")
         lines.append(f"    Right ({comp['right']['type']}): {comp['right']['repr']}")
+        if "approx" in comp:
+            approx = comp["approx"]
+            lines.append(f"    Approx expected: {approx['expected']['repr']}; actual: {approx['actual']['repr']}")
+            for name in ("rel", "abs"):
+                if name in approx:
+                    lines.append(f"    {name} tolerance: {approx[name]['repr']}")
+            if "absolute_difference" in approx:
+                lines.append(f"    Absolute difference: {approx['absolute_difference']}")
         for change in comp.get("differences", []):
             location = change.get("key", {}).get("repr", str(change.get("index", "")))
             left = change.get("left", {}).get(

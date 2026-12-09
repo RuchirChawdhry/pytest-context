@@ -7,6 +7,8 @@ import math
 import sys
 from itertools import islice
 
+import pytest
+
 from ..processors.budget import clip
 
 SCALARS = (str, int, float, bool, type(None))
@@ -195,6 +197,35 @@ def same_assertion(frame, observed_line, observed_offset, tb):
     return observed_line == tb.tb_lineno and observed_line > 0
 
 
+# Recognize pytest's native Approx family without invoking comparison again.
+def approx_evidence(left, right, limit):
+    if isinstance(right, pytest.Approx):
+        approx, actual, side = right, left, "right"
+    elif isinstance(left, pytest.Approx):
+        approx, actual, side = left, right, "left"
+    else:
+        return None
+    expected = approx.expected
+    result = {"side": side, "expected": operand(expected, limit),
+              "actual": operand(actual, limit), "nan_ok": bool(approx.nan_ok)}
+    for name in ("rel", "abs"):
+        value = getattr(approx, name, None)
+        if value is not None:
+            result[name] = operand(value, limit)
+    if type(actual) in (int, float) and type(expected) in (int, float):
+        try:
+            difference = abs(actual - expected)
+            if math.isfinite(difference):
+                result["absolute_difference"] = difference if type(difference) is float or difference < 2**63 else float(difference)
+            if expected != 0:
+                relative = difference / abs(expected)
+                if math.isfinite(relative):
+                    result["relative_difference"] = relative
+        except (OverflowError, ValueError):
+            pass
+    return result
+
+
 # Snapshot real operands immediately, before mutable application objects change.
 def comparison(op, left, right, explanations, limit):
     result = {
@@ -210,6 +241,9 @@ def comparison(op, left, right, explanations, limit):
         ):
             result["pytest_explanation"] = clip("\n".join(explanation), limit)
             break
+    approx = approx_evidence(left, right, limit)
+    if approx is not None:
+        result["approx"] = approx
     changes = differences(op, left, right, limit)
     if changes:
         result["differences"] = changes
