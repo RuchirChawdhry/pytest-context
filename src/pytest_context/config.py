@@ -22,6 +22,8 @@ def add_options(parser):
     group.addoption("--context-args", action="store_true", help="Capture bounded function arguments (sensitive)")
     group.addoption("--context-locals", action="store_true", help="Include bounded local scalar values (sensitive)")
     group.addoption("--context-verbosity", choices=("minimal", "standard", "full"), default="standard", help="Diagnostic detail level")
+    group.addoption("--context-include", default=None, help="Comma-separated diagnostic fields to include")
+    group.addoption("--context-exclude", default=None, help="Comma-separated diagnostic fields to exclude")
     group.addoption("--context-max-chars", type=int, default=None, help="Maximum characters per text field")
 
 
@@ -63,7 +65,7 @@ def enabled(config):
     return (config.getoption("context_format") is not None
             or config.getoption("context_file") is not None
             or any(config.getoption(name) for name in
-                   ("context", "context_output", "context_live", "context_history")))
+                   ("context", "context_output", "context_live", "context_history", "context_include", "context_exclude")))
 
 
 # Apply presets without overriding explicit per-field exclusions or limits.
@@ -79,3 +81,25 @@ def apply_verbosity(config):
 # Bound frame count separately from per-field character limits.
 def frame_limit(config):
     return {"minimal": 1, "standard": 8, "full": 24}[config.getoption("context_verbosity")]
+
+
+# Explicit report selection enables only the requested sensitive collectors.
+def apply_fields(config):
+    from .processors.fields import parse_fields
+    try:
+        include = parse_fields(config.getoption("context_include"))
+        exclude = parse_fields(config.getoption("context_exclude")) or set()
+    except ValueError as exc:
+        raise pytest.UsageError(str(exc)) from exc
+    if include is not None:
+        config.option.context_args = config.option.context_args or "arguments" in include
+        config.option.context_locals = config.option.context_locals or "locals" in include
+        if "source" not in include:
+            config.option.context_no_source = True
+    if "source" in exclude:
+        config.option.context_no_source = True
+    if "arguments" in exclude:
+        config.option.context_args = False
+    if "locals" in exclude:
+        config.option.context_locals = False
+    config._context_fields = (include, exclude)

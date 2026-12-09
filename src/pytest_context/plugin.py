@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 from .processors.delta import History
 import pytest
-from .config import add_options, enabled, outputs, apply_verbosity
+from .config import add_options, enabled, outputs, apply_verbosity, apply_fields
 from .hooks import Reporter
 from .storage import Storage
 
@@ -19,6 +19,7 @@ def pytest_configure(config):
     if not enabled(config):
         return
     apply_verbosity(config)
+    apply_fields(config)
     if config.getoption("context_max_chars") < 64:
         raise pytest.UsageError("--context-max-chars must be at least 64")
     # Workers enrich native TestReports; pytest/xdist serializes their primitive fields.
