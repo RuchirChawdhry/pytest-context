@@ -23,15 +23,27 @@ MODES = {
     **BASE_MODES,
     "compact": ["-p", "pytest_context.plugin", "--context-compact"],
     "fixer": [
-        "-p", "pytest_context.plugin", "--context-compact", "--context-args",
-        "--context-returns", "--context-dependencies",
+        "-p",
+        "pytest_context.plugin",
+        "--context-compact",
+        "--context-args",
+        "--context-returns",
+        "--context-dependencies",
     ],
 }
 NATIVE = {"native", "loaded_disabled"}
 CRITERIA = (
-    "test_identity", "exception", "failure_location", "assertion_operands",
-    "test_source", "production_location", "production_source", "entry_argument",
-    "return_value", "production_attribution", "rerun",
+    "test_identity",
+    "exception",
+    "failure_location",
+    "assertion_operands",
+    "test_source",
+    "production_location",
+    "production_source",
+    "entry_argument",
+    "return_value",
+    "production_attribution",
+    "rerun",
 )
 
 
@@ -55,7 +67,11 @@ def rubric(event):
     calls = error.get("related_calls", [])
     test = next((f for f in frames if f.get("file") == "test_workload.py"), {})
     production = next(
-        (c for c in calls if c.get("file") == "app.py" and c.get("function") == "compute"),
+        (
+            c
+            for c in calls
+            if c.get("file") == "app.py" and c.get("function") == "compute"
+        ),
         {},
     )
     candidates = error.get("attribution", {}).get("candidates", [])
@@ -63,10 +79,12 @@ def rubric(event):
     return {
         "test_identity": match is not None and event.get("phase") == "call",
         "exception": error.get("type") == "AssertionError"
-        and actual is not None and str(actual) in error.get("message", ""),
+        and actual is not None
+        and str(actual) in error.get("message", ""),
         "failure_location": test.get("line") == 8
         and test.get("function") == "test_workload",
-        "assertion_operands": actual is not None and any(
+        "assertion_operands": actual is not None
+        and any(
             c.get("operator") == "=="
             and c.get("left", {}).get("value") == actual
             and c.get("right", {}).get("value") == actual + 1
@@ -91,7 +109,9 @@ def rubric(event):
 
 # Define actionable evidence before collecting timing observations.
 def actionable(checks):
-    return all(checks[key] for key in ("test_identity", "exception", "failure_location"))
+    return all(
+        checks[key] for key in ("test_identity", "exception", "failure_location")
+    )
 
 
 # Keep the reader lightweight; parse and tokenize only after the child has exited.
@@ -100,8 +120,13 @@ def collect(command, cwd, env, timeout=180):
     start = time.perf_counter_ns()
     with tempfile.TemporaryFile() as stderr:
         with subprocess.Popen(
-            command, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=stderr,
+            command,
+            cwd=cwd,
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=stderr,
         ) as child:
+
             def reader():
                 # Timestamp completed physical lines at the consumer boundary.
                 for line in child.stdout:
@@ -153,7 +178,8 @@ def analyze(lines, failures, count, encoding):
         observed.append((elapsed, raw, event))
     events = [event for _, _, event in observed]
     if (
-        not events or events[0].get("event") != "run_start"
+        not events
+        or events[0].get("event") != "run_start"
         or events[-1].get("event") != "run_end"
         or len({event.get("run_id") for event in events}) != 1
         or [event.get("seq") for event in events] != list(range(1, len(events) + 1))
@@ -169,23 +195,33 @@ def analyze(lines, failures, count, encoding):
         checks = rubric(event)
         if first is None and actionable(checks):
             first = elapsed
-        rows.append({
-            "nodeid": event["nodeid"], "observed_ns": elapsed,
-            "bytes": len(raw), "tokens": token_count(raw, encoding),
-            "evidence": checks,
-        })
+        rows.append(
+            {
+                "nodeid": event["nodeid"],
+                "observed_ns": elapsed,
+                "bytes": len(raw),
+                "tokens": token_count(raw, encoding),
+                "evidence": checks,
+            }
+        )
     if len(rows) != failures or len({row["nodeid"] for row in rows}) != failures:
         raise ValueError("missing or duplicate failure records")
     return {
         "time_to_first_actionable_ms": first / 1e6 if first is not None else None,
         "failure_records": rows,
         "completeness": (
-            sum(sum(row["evidence"].values()) for row in rows) / (len(rows) * len(CRITERIA))
-            if rows else None
+            sum(sum(row["evidence"].values()) for row in rows)
+            / (len(rows) * len(CRITERIA))
+            if rows
+            else None
         ),
-        "bytes_per_failure": statistics.mean(row["bytes"] for row in rows) if rows else None,
+        "bytes_per_failure": statistics.mean(row["bytes"] for row in rows)
+        if rows
+        else None,
         "tokens_per_failure": (
-            statistics.mean(row["tokens"] for row in rows) if rows and encoding else None
+            statistics.mean(row["tokens"] for row in rows)
+            if rows and encoding
+            else None
         ),
     }
 
@@ -198,8 +234,17 @@ def measure(path, mode, count, failures, env, encoding):
     if mode not in NATIVE:
         flags += ["--context"]
     command = [
-        sys.executable, "-c", WORKER, str(result), "-q", "--tb=short",
-        "--color=no", "-p", "no:cacheprovider", *flags, "test_workload.py",
+        sys.executable,
+        "-c",
+        WORKER,
+        str(result),
+        "-q",
+        "--tb=short",
+        "--color=no",
+        "-p",
+        "no:cacheprovider",
+        *flags,
+        "test_workload.py",
     ]
     code, elapsed, lines, stderr = collect(command, path, env)
     if code != int(failures > 0) or not result.exists():
@@ -207,7 +252,9 @@ def measure(path, mode, count, failures, env, encoding):
     raw = b"".join(line for _, line in lines)
     row = json.loads(result.read_text(encoding="utf-8"))
     row.update(
-        wall_ms=elapsed / 1e6, stdout_bytes=len(raw), stderr_bytes=len(stderr),
+        wall_ms=elapsed / 1e6,
+        stdout_bytes=len(raw),
+        stderr_bytes=len(stderr),
         output_tokens=token_count(raw, encoding),
         successful_output_bytes=len(raw) if failures == 0 else None,
     )
@@ -227,18 +274,27 @@ def summarize(samples):
     result = []
     for scenario in SCENARIOS:
         native = {
-            row["repeat"]: row for row in samples
+            row["repeat"]: row
+            for row in samples
             if row["scenario"] == scenario and row["mode"] == "native"
         }
         for mode in MODES:
-            rows = [r for r in samples if r["scenario"] == scenario and r["mode"] == mode]
+            rows = [
+                r for r in samples if r["scenario"] == scenario and r["mode"] == mode
+            ]
             if not rows:
                 continue
             summary = {"scenario": scenario, "mode": mode, "samples": len(rows)}
             for field in (
-                "wall_ms", "peak_rss_kib", "time_to_first_actionable_ms",
-                "native_traceback_ms", "tokens_per_failure", "bytes_per_failure",
-                "completeness", "successful_output_bytes", "output_tokens",
+                "wall_ms",
+                "peak_rss_kib",
+                "time_to_first_actionable_ms",
+                "native_traceback_ms",
+                "tokens_per_failure",
+                "bytes_per_failure",
+                "completeness",
+                "successful_output_bytes",
+                "output_tokens",
             ):
                 values = [r[field] for r in rows if r.get(field) is not None]
                 summary[field] = statistics.median(values) if values else None
@@ -246,13 +302,17 @@ def summarize(samples):
                     summary["actionable_samples"] = len(values)
             if native:
                 summary["runtime_overhead_pct"] = statistics.median(
-                    100 * (r["wall_ms"] / native[r["repeat"]]["wall_ms"] - 1) for r in rows
+                    100 * (r["wall_ms"] / native[r["repeat"]]["wall_ms"] - 1)
+                    for r in rows
                 )
                 summary["peak_memory_overhead_kib"] = statistics.median(
-                    r["peak_rss_kib"] - native[r["repeat"]]["peak_rss_kib"] for r in rows
+                    r["peak_rss_kib"] - native[r["repeat"]]["peak_rss_kib"]
+                    for r in rows
                 )
             else:
-                summary["runtime_overhead_pct"] = summary["peak_memory_overhead_kib"] = None
+                summary["runtime_overhead_pct"] = summary[
+                    "peak_memory_overhead_kib"
+                ] = None
             result.append(summary)
     return result
 
@@ -270,11 +330,13 @@ def markdown(data):
         ("successful_output_bytes", "Success stdout B"),
     )
     lines = [
-        "# Agentic reporter metrics", "",
+        "# Agentic reporter metrics",
+        "",
         f"Tokenizer: {data['tokenizer'] or 'not requested'}; measured rounds: {data['repeats']}.",
         "First actionable = complete JSONL failure with correct test identity, exception and location, observed at consumer stdout.",
         "Native traceback arrival uses a different criterion and is shown separately.",
-        "Tool calls and repair rate require external repair trials; see repair_trials.py.", "",
+        "Tool calls and repair rate require external repair trials; see repair_trials.py.",
+        "",
         "| Scenario | Mode | " + " | ".join(label for _, label in columns) + " |",
         "| --- | --- | " + " | ".join("---:" for _ in columns) + " |",
     ]
@@ -324,20 +386,36 @@ def main():
                 rng.shuffle(order)
                 for mode in order:
                     row = measure(path, mode, args.tests, failures, env, encoding)
-                    samples.append(dict(row, scenario=scenario, mode=mode, repeat=repeat))
+                    samples.append(
+                        dict(row, scenario=scenario, mode=mode, repeat=repeat)
+                    )
     import pytest
+
     import pytest_context
 
     data = {
-        "python": sys.version, "pytest": pytest.__version__, "plugin": pytest_context.__version__,
-        "platform": platform.platform(), "cpu_count": os.cpu_count(),
-        "tests": args.tests, "repeats": args.repeats, "seed": 42,
-        "tokenizer": args.encoding, "criteria": list(CRITERIA),
-        "samples": samples, "summary": summarize(samples),
-        "agent_metrics": {"status": "requires_external_trials", "tool_calls": None, "first_attempt_repair_rate": None},
+        "python": sys.version,
+        "pytest": pytest.__version__,
+        "plugin": pytest_context.__version__,
+        "platform": platform.platform(),
+        "cpu_count": os.cpu_count(),
+        "tests": args.tests,
+        "repeats": args.repeats,
+        "seed": 42,
+        "tokenizer": args.encoding,
+        "criteria": list(CRITERIA),
+        "samples": samples,
+        "summary": summarize(samples),
+        "agent_metrics": {
+            "status": "requires_external_trials",
+            "tool_calls": None,
+            "first_attempt_repair_rate": None,
+        },
     }
     args.out.mkdir(parents=True, exist_ok=True)
-    (args.out / "metrics.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    (args.out / "metrics.json").write_text(
+        json.dumps(data, indent=2) + "\n", encoding="utf-8"
+    )
     report = markdown(data)
     (args.out / "metrics.md").write_text(report, encoding="utf-8")
     print(report)
