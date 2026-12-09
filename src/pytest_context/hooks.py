@@ -3,6 +3,7 @@ from collections import Counter, defaultdict
 from time import time_ns
 import pytest
 from .collectors.assertions import AssertionCapture
+from .collectors.calls import CallCapture
 from .collectors.exceptions import exception_record, report_error
 from .collectors.streams import streams
 from .models import Run
@@ -21,6 +22,7 @@ class Reporter:
         self.collection_errors = 0
         self.limit = config.getoption("context_max_chars")
         self.assertions = AssertionCapture(self.limit)
+        self.calls = CallCapture(config)
 
     # Record run metadata before collection starts.
     def pytest_sessionstart(self, session):
@@ -33,6 +35,12 @@ class Reporter:
         self.assertions.observe(op, left, right, explanations)
         return explanations
 
+    # Observe returned project calls without replacing pytest's test execution.
+    @pytest.hookimpl(wrapper=True, tryfirst=True)
+    def pytest_runtest_call(self, item):
+        with self.calls.phase(item):
+            return (yield)
+
     # Capture live exception details before frame objects disappear.
     @pytest.hookimpl(wrapper=True, tryfirst=True)
     def pytest_runtest_makereport(self, item, call):
@@ -44,8 +52,13 @@ class Reporter:
                 assertion = self.assertions.consume(exc, report.context_error["message"])
                 if assertion is not None:
                     report.context_error["assertion"] = assertion
+                if report.when == "call":
+                    report.context_error["call_capture"] = self.calls.status
+                    report.context_error["related_calls"] = self.calls.evidence()
         finally:
             self.assertions.clear()
+            if report.when == "call":
+                self.calls.recent.clear()
         return report
 
     # Track test outcomes by node ID, counting teardown failures only once.

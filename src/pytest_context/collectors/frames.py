@@ -1,8 +1,8 @@
 """Extract project traceback frames while the exception is still alive."""
-import inspect
 import linecache
 from pathlib import Path
 from ..processors.budget import clip
+from .source import function_source
 
 
 # Use project-relative paths and exclude external paths from normal frames.
@@ -42,11 +42,7 @@ def frames(tb, root, config):
         fallback = entry
         if path is not None and not any(p in Path(path).parts for p in (".venv", "venv", "site-packages")):
             if not config.getoption("context_no_source") and frame.f_code.co_name != "<module>":
-                try:
-                    source, start = inspect.getsourcelines(frame.f_code)
-                    entry.update(source=clip("".join(source), limit), source_start=start)
-                except (OSError, TypeError):
-                    pass
+                entry.update(function_source(frame.f_code, limit))
             if config.getoption("context_locals"):
                 entry["locals"] = scalar_locals(frame, limit)
             result.append(entry)

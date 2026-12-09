@@ -35,6 +35,10 @@ def error_lines(error):
             lines.extend("    " + line for line in frame["source"].splitlines())
         if frame.get("locals"):
             lines.extend(f"    {key} = {value}" for key, value in frame["locals"].items())
+    for call in error.get("related_calls", []):
+        lines.append(f'  Related call: {call["file"]}:{call["line"]} {call["function"]}')
+        if call.get("source"):
+            lines.extend("    " + line for line in call["source"].splitlines())
     return lines
 
 
