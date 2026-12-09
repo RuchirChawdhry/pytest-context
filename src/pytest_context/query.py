@@ -20,6 +20,8 @@ def paths(error):
     for frame in error.get("frames", []) + error.get("related_calls", []):
         if "file" in frame:
             yield frame["file"]
+    for child in error.get("exceptions", []):
+        yield from paths(child)
     for relation in ("cause", "context"):
         if relation in error:
             yield from paths(error[relation])
@@ -67,6 +69,22 @@ def select(
                     if group_by == "source"
                     else event.get("fingerprint")
                 )
+                if group_by == "production":
+                    origin = event["error"].get("attribution", {})
+                    if origin.get("basis") == "production_traceback":
+                        target = origin
+                    elif (
+                        origin.get("basis") == "observed_direct_calls"
+                        and len(origin.get("candidates", [])) == 1
+                    ):
+                        target = origin["candidates"][0]
+                    else:
+                        target = {}
+                    group = (
+                        ("production", target["file"], target["function"])
+                        if "file" in target and "function" in target
+                        else event.get("fingerprint")
+                    )
                 group = (
                     group
                     or event.get("fingerprint")

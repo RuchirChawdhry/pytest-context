@@ -36,7 +36,7 @@ def main():
     )
     parser.add_argument("--fingerprint")
     parser.add_argument(
-        "--group-by", choices=("fingerprint", "source"), default="fingerprint"
+        "--group-by", choices=("fingerprint", "source", "production"), default="fingerprint"
     )
     parser.add_argument("--type", dest="exception")
     parser.add_argument("--path", help="Exact project-relative path or glob")

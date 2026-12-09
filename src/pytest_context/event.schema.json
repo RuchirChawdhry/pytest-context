@@ -114,6 +114,64 @@
     "skipped": {
       "type": "integer",
       "minimum": 0
+    },
+    "runner": {
+      "type": "object",
+      "required": [
+        "name",
+        "version",
+        "language"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "language": {
+          "type": "string"
+        }
+      }
+    },
+    "latency": {
+      "type": "object",
+      "properties": {
+        "controller_processing_ns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failure_writes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "write_total_ns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "write_max_ns": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "streams": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "section",
+          "text"
+        ],
+        "properties": {
+          "section": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      }
     }
   },
   "allOf": [
@@ -192,6 +250,127 @@
           "items": {
             "$ref": "#/$defs/error"
           }
+        },
+        "assertion": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string"
+            },
+            "expression": {
+              "type": "string"
+            },
+            "explanation": {
+              "type": "string"
+            },
+            "comparisons": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "operator",
+                  "left",
+                  "right"
+                ],
+                "properties": {
+                  "operator": {
+                    "type": "string"
+                  },
+                  "left": {
+                    "$ref": "#/$defs/operand"
+                  },
+                  "right": {
+                    "$ref": "#/$defs/operand"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "attribution": {
+          "type": "object",
+          "required": [
+            "basis"
+          ],
+          "properties": {
+            "basis": {
+              "enum": [
+                "production_traceback",
+                "observed_direct_calls",
+                "exception_location"
+              ]
+            },
+            "file": {
+              "type": "string"
+            },
+            "line": {
+              "type": "integer"
+            },
+            "function": {
+              "type": "string"
+            },
+            "candidates": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/location"
+              }
+            }
+          }
+        },
+        "dependencies": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "from",
+              "to",
+              "line",
+              "basis"
+            ],
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              },
+              "line": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "basis": {
+                "const": "static_import"
+              }
+            }
+          }
+        },
+        "mock": {
+          "type": "object",
+          "required": [
+            "method"
+          ],
+          "properties": {
+            "method": {
+              "type": "string"
+            },
+            "actual_count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "expected_count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "actual_calls": {
+              "type": "array"
+            },
+            "expected_calls": {
+              "type": "array"
+            },
+            "expected": {
+              "type": "object"
+            }
+          }
         }
       }
     },
@@ -225,7 +404,55 @@
         },
         "source_ref": {
           "type": "string"
+        },
+        "return_status": {
+          "enum": [
+            "returned",
+            "unwound_or_unknown",
+            "suspending_function",
+            "not_observed",
+            "capture_limit"
+          ]
+        },
+        "returned": {
+          "$ref": "#/$defs/operand"
+        },
+        "arguments_at_entry": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/operand"
+          }
+        },
+        "arguments_at_failure": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/operand"
+          }
         }
+      }
+    },
+    "operand": {
+      "type": "object",
+      "anyOf": [
+        {
+          "required": [
+            "repr"
+          ]
+        },
+        {
+          "required": [
+            "value"
+          ]
+        }
+      ],
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "repr": {
+          "type": "string"
+        },
+        "value": {}
       }
     }
   }

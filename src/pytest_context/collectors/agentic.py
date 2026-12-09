@@ -60,8 +60,8 @@ def dependencies(error, root):
     result = []
     seen = set()
     for name in list(paths)[:8]:
-        source = (root / name).resolve()
         try:
+            source = (root / name).resolve()
             if (
                 not source.is_relative_to(root)
                 or source.suffix != ".py"
@@ -69,7 +69,7 @@ def dependencies(error, root):
             ):
                 continue
             tree = ast.parse(source.read_bytes(), filename=str(source))
-        except (OSError, ValueError, SyntaxError):
+        except (OSError, ValueError, SyntaxError, RuntimeError):
             continue
         for node in ast.walk(tree):
             if not isinstance(node, (ast.Import, ast.ImportFrom)):
@@ -105,7 +105,7 @@ def dependencies(error, root):
                             ):
                                 continue
                             dest = target.relative_to(root).as_posix()
-                        except OSError:
+                        except (OSError, RuntimeError):
                             continue
                         key = (name, dest)
                         if key not in seen:

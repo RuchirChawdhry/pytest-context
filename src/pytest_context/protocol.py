@@ -23,6 +23,11 @@ def validator():
     return Draft202012Validator(schema)
 
 
+# Reject non-JSON numeric literals accepted by Python's permissive decoder.
+def invalid_constant(value):
+    raise ValueError("invalid JSON constant: " + value)
+
+
 # Never guess or repair a malformed complete JSON record; report its line number.
 def scan(path, emit=None, check=None):
     source = nullcontext(sys.stdin) if path == "-" else open(path, encoding="utf-8")
@@ -41,7 +46,7 @@ def scan(path, emit=None, check=None):
                 result["partial_line"] = True
                 break
             try:
-                event = json.loads(line)
+                event = json.loads(line, parse_constant=invalid_constant)
                 if not isinstance(event, dict):
                     raise ValueError("event is not an object")
             except ValueError:

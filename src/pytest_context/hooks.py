@@ -67,6 +67,7 @@ class Reporter:
                 "run_start",
                 **metadata,
                 pytest=pytest.__version__,
+                runner={"name": "pytest", "version": pytest.__version__, "language": "python"},
                 timestamp_ms=time_ns() // 1_000_000,
             )
         )
