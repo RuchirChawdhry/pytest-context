@@ -67,8 +67,10 @@ def select(
                     if group_by == "source"
                     else event.get("fingerprint")
                 )
-                group = group or event.get("fingerprint") or (
-                    event.get("nodeid"), event.get("phase")
+                group = (
+                    group
+                    or event.get("fingerprint")
+                    or (event.get("nodeid"), event.get("phase"))
                 )
                 key = (event.get("run_id"), group)
                 if key in seen:

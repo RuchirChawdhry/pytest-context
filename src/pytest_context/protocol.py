@@ -15,7 +15,9 @@ def validator():
     except ImportError as exc:
         raise ValueError("schema validation requires the validation extra") from exc
     schema = json.loads(
-        files("pytest_context").joinpath("event.schema.json").read_text(encoding="utf-8")
+        files("pytest_context")
+        .joinpath("event.schema.json")
+        .read_text(encoding="utf-8")
     )
     Draft202012Validator.check_schema(schema)
     return Draft202012Validator(schema)
@@ -85,7 +87,9 @@ def scan(path, emit=None, check=None):
 def stream_command(command, path):
     result = scan(
         path,
-        emit=(lambda event: write_event(sys.stdout, event)) if command == "recover" else None,
+        emit=(lambda event: write_event(sys.stdout, event))
+        if command == "recover"
+        else None,
         check=validator() if command == "validate" else None,
     )
     write_event(sys.stderr if command == "recover" else sys.stdout, result)

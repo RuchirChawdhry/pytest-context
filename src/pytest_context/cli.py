@@ -35,7 +35,9 @@ def main():
         "--file", default="-", help="Read a report file instead of stdin"
     )
     parser.add_argument("--fingerprint")
-    parser.add_argument("--group-by", choices=("fingerprint", "source"), default="fingerprint")
+    parser.add_argument(
+        "--group-by", choices=("fingerprint", "source"), default="fingerprint"
+    )
     parser.add_argument("--type", dest="exception")
     parser.add_argument("--path", help="Exact project-relative path or glob")
     parser.add_argument("--phase", choices=("setup", "call", "teardown", "collection"))
