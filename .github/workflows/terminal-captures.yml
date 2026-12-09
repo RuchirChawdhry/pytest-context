@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - 'benchmarks/capture_terminal.py'
+      - 'benchmarks/run.py'
       - '.github/workflows/terminal-captures.yml'
 permissions:
   contents: read
