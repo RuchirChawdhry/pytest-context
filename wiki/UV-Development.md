@@ -1,6 +1,6 @@
 # Development with uv
 
-[uv](https://docs.astral.sh/uv/) manages the local environment and dependencies. Python 3.10 or newer is supported.
+[uv](https://docs.astral.sh/uv/) manages the local environment and dependencies. Python 3.10 or newer and pytest >=9.2,<10 are supported. Pytest 8 is no longer supported.
 
 ## Quick start
 

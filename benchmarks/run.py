@@ -66,7 +66,7 @@ def prepare(name, package, work, env, current):
         return Path(sys.executable)
     target = work / "envs" / name
     target.mkdir(parents=True, exist_ok=True)
-    dependencies = ["pytest>=9,<10"]
+    dependencies = ["pytest>=9.2,<10"]
     if package == "pytest-context":
         dependencies.append(f"pytest-context @ {ROOT.parent.as_uri()}")
     elif package:
