@@ -23,15 +23,13 @@ jobs:
           version: latest-known
           require-checksums: true
           python-version: ${{ matrix.python }}
-      - run: uv sync --extra test
-      # Override the project resolver only for this compatibility job; do not resync afterward.
-      - run: uv pip install "pytest==${{ matrix.pytest }}.*"
+      - run: uv sync --extra test --group pytest-${{ matrix.pytest }}
       - name: Verify compatibility matrix
         env:
           EXPECTED_PYTEST: ${{ matrix.pytest }}
           EXPECTED_PYTHON: ${{ matrix.python }}
         run: |
-          uv run --no-sync python -c 'import os, sys, pytest; assert pytest.__version__.split(".")[0] == os.environ["EXPECTED_PYTEST"]; assert ".".join(map(str, sys.version_info[:2])) == os.environ["EXPECTED_PYTHON"]'
-      - run: uv run --no-sync pytest -q
-      - run: uv run --no-sync pytest-context --help
-      - run: uv run --no-sync python benchmarks/run.py --reporter pytest-context --current-env
+          uv run --locked --extra test --group pytest-${{ matrix.pytest }} python -c 'import os, sys, pytest; assert pytest.__version__.split(".")[0] == os.environ["EXPECTED_PYTEST"]; assert ".".join(map(str, sys.version_info[:2])) == os.environ["EXPECTED_PYTHON"]'
+      - run: uv run --locked --extra test --group pytest-${{ matrix.pytest }} pytest -q
+      - run: uv run --locked --extra test --group pytest-${{ matrix.pytest }} pytest-context --help
+      - run: uv run --locked --extra test --group pytest-${{ matrix.pytest }} python benchmarks/run.py --reporter pytest-context --current-env

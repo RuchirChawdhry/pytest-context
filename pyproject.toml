@@ -26,3 +26,10 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[dependency-groups]
+pytest-8 = ["pytest>=8,<9"]
+pytest-9 = ["pytest>=9,<10; python_version >= '3.11'"]
+
+[tool.uv]
+conflicts = [[{ group = "pytest-8" }, { group = "pytest-9" }]]
