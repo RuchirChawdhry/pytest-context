@@ -27,3 +27,7 @@ tasks:
     desc: Run the reporter benchmarks
     cmds:
       - uv run python benchmarks/run.py
+  benchmark:agentic:
+    desc: Measure agentic reporter latency, tokens, completeness and overhead
+    cmds:
+      - uv run --python 3.13 --extra benchmark python benchmarks/agentic_metrics.py --encoding o200k_base {{.CLI_ARGS}}

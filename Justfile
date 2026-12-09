@@ -21,3 +21,7 @@ demo:
 # Run the reporter benchmarks
 benchmark:
     uv run python benchmarks/run.py
+
+# Measure agentic reporter metrics (Linux RSS)
+benchmark-agentic *args:
+    uv run --python 3.13 --extra benchmark python benchmarks/agentic_metrics.py --encoding o200k_base {{args}}

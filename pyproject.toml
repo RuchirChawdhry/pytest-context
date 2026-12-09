@@ -16,6 +16,7 @@ parallel = ["pytest-xdist>=3.6,<4"]
 test = ["pytest-xdist>=3.6,<4", "jsonschema>=4.18,<5"]
 validation = ["jsonschema>=4.18,<5"]
 tokens = ["tiktoken>=0.8,<1"]
+benchmark = ["pytest-xdist>=3.6,<4", "jsonschema>=4.18,<5", "tiktoken>=0.8,<1"]
 
 [project.entry-points.pytest11]
 context = "pytest_context.plugin"
