@@ -1,14 +1,23 @@
 version: '3'
+
 tasks:
+  default:
+    cmds:
+      - task --list
+    silent: true
   install:
+    desc: Sync the development environment
     cmds:
-      - python -m pip install -e .
+      - uv sync --extra test
   test:
+    desc: Run the plugin test suite
     cmds:
-      - python -m pytest
+      - uv run --extra test pytest
   demo:
+    desc: Run intentionally failing synthetic tests
     cmds:
-      - python -m pytest --context --context-live --tb=no benchmarks/synthetic/failure_cases.py
+      - uv run pytest --context --context-live --tb=no benchmarks/synthetic/failure_cases.py
   benchmark:
+    desc: Run the reporter benchmarks
     cmds:
-      - python benchmarks/run.py
+      - uv run python benchmarks/run.py
