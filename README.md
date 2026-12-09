@@ -4,11 +4,19 @@ Failure-first, agent-friendly pytest diagnostics. No inference; native serialize
 
 ## Install and run
 
-    python -m pip install -e .
-    pytest --context --context-live --tb=no
-    pytest-context first
-    pytest-context failures
-    pytest-context summary
+[uv](https://docs.astral.sh/uv/) is the package and environment manager for this project. Python 3.10 or newer is required.
+
+```sh
+git clone https://github.com/RuchirChawdhry/pytest-context.git
+cd pytest-context
+uv sync --extra test
+uv run pytest --context --context-live --tb=no
+uv run pytest-context first
+uv run pytest-context failures
+uv run pytest-context summary
+```
+
+`uv sync` creates the local virtual environment and installs the project in editable mode. Use `uv run` to execute commands without manually activating the environment.
 
 The plugin is inactive without --context. The default artifact is .pytest-context/report.jsonl; override it with --context-file PATH. Each failure event is flushed immediately, carries a run ID and sequence, and contains its test ID, phase, exception, relevant traceback frames, function source and captured output. Passing tests only contribute to the final summary. Fingerprints group repeated failures without discarding them. Pytest's native exit codes are retained.
 
@@ -16,8 +24,11 @@ The plugin is inactive without --context. The default artifact is .pytest-contex
 
 ## Development
 
-    python -m pytest
-    python benchmarks/run.py
+```sh
+uv sync --extra test
+uv run pytest
+uv run python benchmarks/run.py
+```
 
 The existing [reporter comparison harness](benchmarks/README.md) includes deliberately failing synthetic cases. Do not fix those failures. See [screenshot conventions](screenshots/baseline/README.md).
 
@@ -25,10 +36,10 @@ The existing [reporter comparison harness](benchmarks/README.md) includes delibe
 
 Seven formats: json, json-ctrf (alias ctrf), yaml (yml), jsonl, toml, text (txt), markdown (md).
 
-    pytest --context-format json --context-file stdout
-    pytest --context-format yaml --context-file stderr
-    pytest --context-format toml --context-file report.toml
-    pytest --context-output jsonl=events.jsonl --context-output markdown=stdout
+    uv run pytest --context-format json --context-file stdout
+    uv run pytest --context-format yaml --context-file stderr
+    uv run pytest --context-format toml --context-file report.toml
+    uv run pytest --context-output jsonl=events.jsonl --context-output markdown=stdout
 
 Output flags implicitly enable the plugin. Without a destination, reports use .pytest-context/report.<extension>. Repeat --context-output FORMAT=DEST for multiple destinations. Do not mix it with --context-format/--context-file. Stream destinations suppress native pytest terminal reporting and require captured output (not -s or tee-sys). Third-party plugins writing directly to streams may still interfere. JSONL flushes during execution; all other formats finish at session end. Existing query CLI reads native JSONL only. CTRF includes all completed test outcomes and puts collection failures and detailed native evidence in namespaced extra fields.
 
