@@ -29,14 +29,28 @@ def invoke(script, *args, expected=0):
 def test_reporter_metrics(tmp_path):
     output = tmp_path / "metrics"
     invoke(
-        "agentic_metrics.py", "--tests", 10, "--repeats", 1, "--mode", "fixer",
-        "--scenario", "mixed", "--scenario", "passing", "--capture-raw", "--out", output,
+        "agentic_metrics.py",
+        "--tests",
+        10,
+        "--repeats",
+        1,
+        "--mode",
+        "fixer",
+        "--scenario",
+        "mixed",
+        "--scenario",
+        "passing",
+        "--capture-raw",
+        "--out",
+        output,
     )
     data = json.loads((output / "metrics.json").read_text())
     rows = {(row["scenario"], row["mode"]): row for row in data["samples"]}
     assert set(rows) == {
-        ("mixed", "native"), ("mixed", "fixer"),
-        ("passing", "native"), ("passing", "fixer"),
+        ("mixed", "native"),
+        ("mixed", "fixer"),
+        ("passing", "native"),
+        ("passing", "fixer"),
     }
     mixed = rows["mixed", "fixer"]
     assert mixed["time_to_first_actionable_ms"] > 0
@@ -53,7 +67,9 @@ def test_reporter_metrics(tmp_path):
     assert passing["failure_records"] == []
     assert passing["time_to_first_actionable_ms"] is None
     assert all(row["peak_rss_kib"] > 0 for row in rows.values())
-    summary = next(r for r in data["summary"] if r["scenario"] == "mixed" and r["mode"] == "fixer")
+    summary = next(
+        r for r in data["summary"] if r["scenario"] == "mixed" and r["mode"] == "fixer"
+    )
     assert summary["runtime_overhead_pct"] == pytest.approx(
         100 * (mixed["wall_ms"] / rows["mixed", "native"]["wall_ms"] - 1)
     )
@@ -67,9 +83,14 @@ def test_reporter_metrics(tmp_path):
 def trace(output, trial, status="submitted", duplicate=False):
     trial_id = trial["trial_id"]
     rows = [
-        {"event": "attempt_start", "trial_id": trial_id, "agent": "test-fixture",
-         "model": "test-fixture", "configuration": "fixture-only",
-         "diagnostics_sha256": trial["diagnostics_sha256"]},
+        {
+            "event": "attempt_start",
+            "trial_id": trial_id,
+            "agent": "test-fixture",
+            "model": "test-fixture",
+            "configuration": "fixture-only",
+            "diagnostics_sha256": trial["diagnostics_sha256"],
+        },
         {"event": "tool_call", "call_id": "1", "name": "read"},
         {"event": "tool_call", "call_id": "1" if duplicate else "2", "name": "edit"},
         {"event": "attempt_end", "trial_id": trial_id, "status": status},
@@ -83,8 +104,16 @@ def trace(output, trial, status="submitted", duplicate=False):
 def test_repair_trial_evaluator(tmp_path):
     output = tmp_path / "trials"
     invoke(
-        "repair_trials.py", "prepare", "--out", output,
-        "--mode", "native", "--mode", "fixer", "--mode", "ctrf",
+        "repair_trials.py",
+        "prepare",
+        "--out",
+        output,
+        "--mode",
+        "native",
+        "--mode",
+        "fixer",
+        "--mode",
+        "ctrf",
     )
     plan = json.loads((output / "plan.json").read_text())
     trials = {(trial["case"], trial["mode"]): trial for trial in plan["trials"]}
@@ -93,7 +122,9 @@ def test_repair_trial_evaluator(tmp_path):
         workspace = output / "workspaces" / trial["trial_id"]
         assert not (workspace / "test_held_out.py").exists()
         assert trial["diagnostics_bytes"] > 0
-        initial = json.loads((output / "inputs" / (trial["trial_id"] + ".json")).read_text())
+        initial = json.loads(
+            (output / "inputs" / (trial["trial_id"] + ".json")).read_text()
+        )
         assert initial["diagnostics"]
     correct = trials["discount", "native"]
     overfit = trials["discount", "fixer"]
@@ -130,4 +161,11 @@ def test_repair_trial_evaluator(tmp_path):
     assert summary["native"]["additional_agent_tool_calls_mean"] == 2
     assert summary["fixer"]["first_attempt_repair_rate"] == 0
     assert summary["ctrf"]["first_attempt_repair_rate"] is None
-    invoke("repair_trials.py", "evaluate", "--out", output, "--trust-candidates", expected=1)
+    invoke(
+        "repair_trials.py",
+        "evaluate",
+        "--out",
+        output,
+        "--trust-candidates",
+        expected=1,
+    )
