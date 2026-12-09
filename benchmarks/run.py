@@ -8,7 +8,6 @@ import shutil
 import subprocess
 import sys
 import time
-import venv
 
 ROOT = Path(__file__).resolve().parent
 SUITE = ROOT / "synthetic"
@@ -50,10 +49,13 @@ def prepare(name, package, work, env, current):
     if current:
         return Path(sys.executable)
     target = work / "envs" / name
-    if not target.exists():
-        venv.EnvBuilder(with_pip=True).create(target)
     python = target / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
-    command = [str(python), "-m", "pip", "install", "pytest>=9,<10"]
+    if not python.is_file():
+        result, _ = execute(["uv", "venv", "--python", sys.executable, str(target)], ROOT, env)
+        if result.returncode:
+            (work / name / "install.log").write_bytes(result.stdout + result.stderr)
+            raise RuntimeError("uv environment creation failed; see install.log")
+    command = ["uv", "pip", "install", "--python", str(python), "pytest>=9,<10"]
     if package == "pytest-context":
         command.append(str(ROOT.parent))
     elif package:
@@ -97,7 +99,9 @@ def main():
         try:
             python = prepare(name, package, work, env, args.current_env)
             plugins = plugin_args(python, package, env)
-            versions, _ = execute([str(python), "-m", "pip", "freeze"], ROOT, env)
+            versions, _ = execute(["uv", "pip", "freeze", "--python", str(python)], ROOT, env)
+            if versions.returncode:
+                raise RuntimeError("uv pip freeze failed: " + versions.stderr.decode(errors="replace"))
             (folder / "versions.txt").write_bytes(versions.stdout)
         except (RuntimeError, OSError, subprocess.TimeoutExpired) as exc:
             rows.append({"reporter": name, "status": "unavailable", "error": str(exc)})

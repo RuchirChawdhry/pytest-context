@@ -14,7 +14,7 @@ The commit is the unit of work, review, and verification. Do not batch unrelated
 
 ## Validation
 
-- Use python -m pytest for the full suite; focused pytest invocations for isolated changes.
+- Use `uv run --extra test pytest` for the full suite; focused pytest invocations for isolated changes.
 - Use the existing synthetic corpus for report behavior, not as normal passing tests.
 - GitHub Actions uses ubuntu-slim only. Keep the Python/pytest compatibility matrix.
 - Prefer observable output and independent parsers over snapshots alone.
