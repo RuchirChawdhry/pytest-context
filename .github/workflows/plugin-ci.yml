@@ -1,8 +1,30 @@
 name: Plugin CI
 on:
   push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'tests/**'
+      - 'benchmarks/**'
+      - 'pyproject.toml'
+      - 'uv.lock'
+      - '.github/workflows/plugin-ci.yml'
+      - '.github/workflows/python-quality.yml'
   pull_request:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'tests/**'
+      - 'benchmarks/**'
+      - 'pyproject.toml'
+      - 'uv.lock'
+      - '.github/workflows/plugin-ci.yml'
+      - '.github/workflows/python-quality.yml'
   workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -15,4 +37,3 @@ jobs:
       pytest-spec: '>=9.2,<10'
       cli-command: pytest-context
       smoke-command: python benchmarks/run.py --reporter pytest-context --current-env
-      overhead-command: python benchmarks/overhead.py --tests 100 --repeats 5

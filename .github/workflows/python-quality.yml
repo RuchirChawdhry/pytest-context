@@ -1,14 +1,39 @@
 name: Python quality
 on:
   push:
+    paths:
+      - '**/*.py'
+      - '**/*.pyi'
+      - '**/*.ipynb'
+      - 'pyproject.toml'
+      - 'uv.lock'
+      - 'ruff.toml'
+      - '.ruff.toml'
+      - '.github/workflows/python-quality.yml'
   pull_request:
+    branches: [main]
+    paths:
+      - '**/*.py'
+      - '**/*.pyi'
+      - '**/*.ipynb'
+      - 'pyproject.toml'
+      - 'uv.lock'
+      - 'ruff.toml'
+      - '.ruff.toml'
+      - '.github/workflows/python-quality.yml'
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
   quality:
+    # Same-repository branch pushes already run autofix and verification.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     permissions:
       contents: write
       actions: write
@@ -16,5 +41,3 @@ jobs:
     with:
       unsafe-fixes: true
       dispatch-workflows-json: '["python-quality.yml","plugin-ci.yml"]'
-      evidence-workflows-json: '["reporter-baseline.yml","terminal-captures.yml"]'
-      evidence-prefixes-json: '["src/pytest_context/","benchmarks/"]'

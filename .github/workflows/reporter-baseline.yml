@@ -1,12 +1,11 @@
 name: Reporter baseline
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - 'benchmarks/**'
-      - 'src/pytest_context/**'
-      - 'pyproject.toml'
-      - '.github/workflows/reporter-baseline.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 

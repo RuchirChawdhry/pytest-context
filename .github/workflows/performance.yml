@@ -1,0 +1,19 @@
+name: Performance benchmarks
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    uses: RuchirChawdhry/ci-workflows/.github/workflows/python-pytest-matrix.yml@a416816959d011d1ba2274dcd93d6402d2197f74
+    with:
+      matrix-json: '[{"python":"3.13","pytest":"9"}]'
+      use-pytest-group: false
+      pytest-spec: '>=9.2,<10'
+      overhead-command: python benchmarks/overhead.py --tests 100 --repeats 5
