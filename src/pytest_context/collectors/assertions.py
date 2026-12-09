@@ -151,11 +151,11 @@ def assertion_sites():
             caller = frame.f_back
             if caller is not None:
                 candidates.append((caller, caller.f_lineno, caller.f_lasti))
-        if "@pytest_ar" in frame.f_globals or any(
-            name.startswith("@py_assert") for name in code.co_varnames
-        ):
-            if not any(site[0] is frame for site in candidates):
-                candidates.append((frame, frame.f_lineno, frame.f_lasti))
+        if (
+            "@pytest_ar" in frame.f_globals
+            or any(name.startswith("@py_assert") for name in code.co_varnames)
+        ) and not any(site[0] is frame for site in candidates):
+            candidates.append((frame, frame.f_lineno, frame.f_lasti))
         frame = frame.f_back
     return candidates
 
