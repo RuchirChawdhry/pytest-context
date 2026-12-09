@@ -55,6 +55,7 @@ def bound_event(event, maximum):
         remove(event, key)
         if fits():
             return event
+    remove(error, "parameters")
     remove(error, "related_calls")
     remove(error, "call_capture")
     if fits():

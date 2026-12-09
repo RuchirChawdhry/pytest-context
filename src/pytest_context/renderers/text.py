@@ -18,6 +18,11 @@ def error_lines(error):
             lines.append(relation.upper())
             lines.extend(error_lines(error[relation]))
     lines.append(f"{error['type']}: {error['message']}")
+    if "parameters" in error:
+        param = error["parameters"]
+        lines.append("  Parameter set: " + param["id"])
+        for name, value in param.get("values", {}).items():
+            lines.append(f"    {name} = {value['repr']}")
     for note in error.get("notes", []):
         lines.append("  Note: " + note)
     for index, child in enumerate(error.get("exceptions", []), 1):

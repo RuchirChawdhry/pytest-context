@@ -40,6 +40,7 @@ class Redactor:
                     "locals",
                     "arguments_at_entry",
                     "arguments_at_failure",
+                    "values",
                 ) and isinstance(item, dict):
                     for name, captured in item.items():
                         if any(field in name.casefold() for field in self.fields):

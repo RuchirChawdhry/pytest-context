@@ -8,6 +8,7 @@ import pytest
 from .collectors.assertions import AssertionCapture
 from .collectors.calls import CallCapture
 from .collectors.exceptions import from_exception_info, report_error
+from .collectors.parameters import parameters
 from .collectors.streams import streams
 from .collectors.subtests import Subtests, is_subtest
 from .models import Run
@@ -67,6 +68,9 @@ class Reporter:
             if report.failed and call.excinfo is not None:
                 exc = call.excinfo.value
                 report.context_error = from_exception_info(call.excinfo, self.config)
+                param = parameters(item, self.config)
+                if param is not None:
+                    report.context_error["parameters"] = param
                 assertion = self.assertions.consume(
                     exc, report.context_error["message"]
                 )

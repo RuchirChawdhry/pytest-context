@@ -17,6 +17,7 @@ FIELDS = frozenset(
         "streams",
         "related_calls",
         "chains",
+        "parameters",
     )
 )
 ALIASES = {"log": "logging", "frames": "traceback"}
@@ -74,6 +75,10 @@ def project(event, include=None, exclude=None):
                 if not keep(name):
                     for key in keys:
                         frame.pop(key, None)
+        if not keep("parameters"):
+            error.pop("parameters", None)
+        elif "parameters" in error and not keep("arguments"):
+            error["parameters"].pop("values", None)
         if not keep("assertion"):
             error.pop("assertion", None)
         if not keep("related_calls"):
