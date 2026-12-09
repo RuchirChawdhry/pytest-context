@@ -16,7 +16,7 @@ tasks:
   demo:
     desc: Run intentionally failing synthetic tests
     cmds:
-      - uv run pytest --context --context-live --tb=no benchmarks/synthetic/failure_cases.py
+      - uv run pytest --context benchmarks/synthetic/failure_cases.py
   benchmark:
     desc: Run the reporter benchmarks
     cmds:

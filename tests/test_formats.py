@@ -97,3 +97,28 @@ def test_multiple(tmp_path):
 ])
 def test_invalid(args):
     assert run(*args).returncode == 4
+
+
+# A format without a destination writes only to stdout.
+@pytest.mark.parametrize("fmt", FORMATS)
+def test_default_destination(fmt):
+    result = run("--context-format", fmt)
+    assert result.returncode == 1, result.stderr
+    validate(fmt, result.stdout)
+
+
+# The conventional dash is an alias for stdout.
+def test_stdout_dash():
+    result = run("--context-file", "-")
+    assert result.returncode == 1, result.stderr
+    validate("jsonl", result.stdout)
+
+
+# A stream cannot be mixed with human-readable live output or duplicate aliases.
+@pytest.mark.parametrize("args", [
+    ("--context", "--context-live"),
+    ("--context-output", "jsonl=-", "--context-output", "json=stdout"),
+    ("--context-file", ""),
+])
+def test_default_conflicts(args):
+    assert run(*args).returncode == 4

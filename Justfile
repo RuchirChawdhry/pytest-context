@@ -11,7 +11,7 @@ test:
 
 # Run intentionally failing synthetic tests
 demo:
-    uv run pytest --context --context-live --tb=no benchmarks/synthetic/failure_cases.py
+    uv run pytest --context benchmarks/synthetic/failure_cases.py
 
 # Run the reporter benchmarks
 benchmark:
