@@ -7,7 +7,7 @@ from .collectors.calls import CallCapture
 from .collectors.exceptions import exception_record, report_error
 from .collectors.streams import streams
 from .models import Run
-from .processors.fingerprints import fingerprint
+from .processors.fingerprints import fingerprint, source_fingerprint
 from .processors.relevance import hidden_frames
 from .renderers.text import failure_text
 
@@ -21,6 +21,7 @@ class Reporter:
         self.outcomes = {}
         self.durations = defaultdict(float)
         self.collection_errors = 0
+        self.source_groups = defaultdict(int)
         self.limit = config.getoption("context_max_chars")
         self.assertions = AssertionCapture(self.limit)
         self.calls = CallCapture(config)
@@ -86,6 +87,10 @@ class Reporter:
         self.run.groups[group] = self.run.groups.get(group, 0) + 1
         payload = {"nodeid": report.nodeid, "phase": phase, "fingerprint": group,
                    "first_failure": self.run.failures == 1, "error": error}
+        source_group = source_fingerprint(phase, error)
+        if source_group:
+            payload["source_fingerprint"] = source_group
+            self.source_groups[source_group] += 1
         if not self.config.getoption("context_no_streams"):
             payload["streams"] = streams(report, self.limit)
         event = self.run.event("failure", **payload)
@@ -101,6 +106,6 @@ class Reporter:
         self.storage.write(self.run.event("run_end", timestamp_ms=time_ns() // 1_000_000, exit_code=int(exitstatus),
             collected=session.testscollected, passed=counts["passed"], failed=counts["failed"],
             skipped=counts["skipped"], collection_errors=self.collection_errors,
-            failure_events=self.run.failures, groups=self.run.groups))
+            failure_events=self.run.failures, groups=self.run.groups, source_groups=dict(self.source_groups)))
 
         self.storage.finish(self.outcomes, self.durations)
