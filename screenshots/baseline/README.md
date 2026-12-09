@@ -1,5 +1,7 @@
 # Terminal comparison gallery
 
+> Historical gallery: the original pytest-context row uses native pytest + live/file mode. The updated capture workflow assembles and publishes a new index with all seven native stdout formats and a separate live-mode row. Until that run succeeds, these are the older verified captures.
+
 Actual terminal captures comparing nine pytest reporting configurations on the same synthetic tests. The gallery contains **30 PNGs: nine success captures and 21 failure pages**.
 
 ## Screenshot index
