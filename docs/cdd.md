@@ -22,4 +22,4 @@ The commit is the unit of work, review, and verification. Do not batch unrelated
 
 ## Commit plan
 
-See [the active plan](cdd/0003-uv-ci.md) and previous plans [0002](cdd/0002-stdout-default.md), [0001](cdd/0001-reporting.md). New plans must be recorded before their implementation commits. A plan entry is not complete until its checks actually pass.
+See the plans for [report controls](cdd/0003-report-controls.md), [compatibility and overhead](cdd/0003-compatibility-overhead.md), [uv-native CI](cdd/0003-uv-ci.md), [stdout defaults](cdd/0002-stdout-default.md) and [initial reporting](cdd/0001-reporting.md). New plans must be recorded before their implementation commits. A plan entry is not complete until its checks actually pass.

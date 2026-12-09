@@ -8,6 +8,7 @@ from .collectors.exceptions import exception_record, report_error
 from .collectors.streams import streams
 from .models import Run
 from .processors.fields import project
+from .processors.budget import bound_event
 from .processors.fingerprints import fingerprint, source_fingerprint
 from .processors.relevance import hidden_frames
 from .renderers.text import failure_text
@@ -37,11 +38,10 @@ class Reporter:
         self.storage.write(self.run.event("run_start", pytest=pytest.__version__, timestamp_ms=time_ns() // 1_000_000))
 
     # Capture real comparison operands without changing pytest's native explanation.
-    @pytest.hookimpl(wrapper=True, tryfirst=True)
-    def pytest_assertrepr_compare(self, op, left, right):
-        explanations = yield
-        self.assertions.observe(op, left, right, explanations)
-        return explanations
+    @pytest.hookimpl(tryfirst=True)
+    def pytest_assertrepr_compare(self, config, op, left, right):
+        self.assertions.observe(op, left, right)
+        return None
 
     # Observe returned project calls without replacing pytest's test execution.
     @pytest.hookimpl(wrapper=True, tryfirst=True)
@@ -66,7 +66,7 @@ class Reporter:
         finally:
             self.assertions.clear()
             if report.when == "call":
-                self.calls.recent.clear()
+                self.calls.clear()
         return report
 
     # Track test outcomes by node ID, counting teardown failures only once.
@@ -116,6 +116,9 @@ class Reporter:
             payload["streams"] = streams(report, self.limit)
         event = self.run.event("failure", **payload)
         event = project(event, *self.config._context_fields)
+        if self.config._context_redactor is not None:
+            event = self.config._context_redactor.event(event)
+        event = bound_event(event, self.config.getoption("context_max_event_bytes"))
         self.storage.write(event)
         if self.history is not None:
             self.history.observe(event)

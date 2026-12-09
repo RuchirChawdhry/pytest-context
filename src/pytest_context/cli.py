@@ -1,6 +1,5 @@
 """Query stored diagnostic events without invoking pytest."""
 import argparse
-import json
 import sys
 
 from .processors.fields import parse_fields
@@ -14,7 +13,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("command", choices=("first", "failures", "errors", "summary", "groups",
                                             "new", "persistent", "resolved", "changed", "not_run"))
-    parser.add_argument("--file", default=".pytest-context/report.jsonl")
+    parser.add_argument("--file", default="-", help="Read a report file instead of stdin")
     parser.add_argument("--fingerprint")
     parser.add_argument("--type", dest="exception")
     parser.add_argument("--path", help="Exact project-relative path or glob")
@@ -29,7 +28,8 @@ def main():
             (args.fingerprint, args.exception, args.path, args.phase, args.fields)):
         parser.error("evidence filters require first, failures or errors")
     try:
-        records = select(events(args.file), args.command, fingerprint=args.fingerprint,
+        source = events(args.file)
+        records = select(source, args.command, fingerprint=args.fingerprint,
                          exception=args.exception, path=args.path, phase=args.phase,
                          limit=args.limit, fields=parse_fields(args.fields))
         if args.format == "jsonl":
@@ -37,6 +37,11 @@ def main():
                 write_event(sys.stdout, record)
         else:
             sys.stdout.write(RENDERERS[args.format]({"schema": 1, "records": list(records)}))
+            sys.stdout.flush()
+        # Drain a live producer after first/limit so pytest can finish its run.
+        if args.file == "-":
+            for _ in source:
+                pass
     except (OSError, ValueError, KeyError, TypeError) as exc:
         parser.exit(2, f"pytest-context: {exc}\n")
     return 0

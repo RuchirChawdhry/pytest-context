@@ -33,3 +33,15 @@ jobs:
       - run: uv run --locked --extra test --group pytest-${{ matrix.pytest }} pytest -q
       - run: uv run --locked --extra test --group pytest-${{ matrix.pytest }} pytest-context --help
       - run: uv run --locked --extra test --group pytest-${{ matrix.pytest }} python benchmarks/run.py --reporter pytest-context --current-env
+
+      - name: Benchmark overhead
+        if: matrix.python == '3.13'
+        run: uv run --locked --extra test --group pytest-${{ matrix.pytest }} python benchmarks/overhead.py --tests 100 --repeats 5
+      - name: Publish benchmark summary
+        if: matrix.python == '3.13'
+        run: cat benchmarks/results/overhead/overhead.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: matrix.python == '3.13'
+        with:
+          name: overhead-pytest-${{ matrix.pytest }}
+          path: benchmarks/results/overhead/

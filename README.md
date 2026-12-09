@@ -55,7 +55,7 @@ Output flags implicitly enable the plugin. Without a destination, reports go to 
 
 ## Scope
 
-Stronger redaction and additional outcome/schema validation remain future work. General benchmarks cover elapsed time, memory, report size and correctness. Agent orchestration/integration and comparative token-efficiency benchmarking are explicitly out of scope. Existing baseline comparisons are retained as development fixtures, not a token-efficiency project.
+Additional outcome/schema validation and stronger secret-detection coverage remain future work. General benchmarks cover elapsed time, memory, report size and correctness. Agent orchestration/integration and comparative token-efficiency benchmarking are explicitly out of scope. Existing baseline comparisons are retained as development fixtures, not a token-efficiency project.
 
 ## Structured assertions
 
@@ -73,10 +73,24 @@ uv sync --extra parallel
 uv run pytest -n 2 --context-output jsonl=stdout
 ```
 
-- Standard reports include up to eight distinct recently observed project functions, including functions that returned before an assertion failed. The call-phase observer is bounded and uses Python's current-thread profiling facility inside pytest's native execution hook. It does not reexecute functions, replace an existing profiler, observe background threads, or identify a definitive causal function. No-source disables it unless arguments were requested.
+- Standard reports include up to eight distinct observed project functions, prioritizing direct test calls, including functions that returned before an assertion failed. The call-phase observer is bounded and uses Python's current-thread profiling facility inside pytest's native execution hook. It does not reexecute functions, replace an existing profiler, observe background threads, or identify a definitive causal function. No-source disables it unless arguments were requested.
 - Arguments are opt-in. Entry snapshots are available for observed calls, and failure-time snapshots for visible project traceback frames. Custom objects are opaque, and sensitive argument names receive basic redaction. Source, assertion operands, output and node IDs can still contain secrets.
 - Minimal omits source/streams and keeps one traceback frame; standard retains up to eight and full up to 24. Per-field limits are 800/4000/16000 characters respectively unless explicitly overridden. Full does not enable sensitive arguments/locals.
 - Source groups use the terminal visible project location, exception type and phase, independently of the test-family fingerprint. All failures remain independent.
 - Optional history stores only failure identities and compares with the previous baseline. A previous failure is resolved only when the same phase passes; unrun/skipped entries remain unresolved. A different fingerprint in a failed phase is classified as changed (and the new fingerprint as new). Aborted runs do not replace the baseline; use a separate history file for concurrent invocations.
 - With xdist, workers enrich native pytest reports and the controller owns output, sequencing, summary and history. JSONL ordering reflects controller arrival order. Use the same plugin environment on all workers.
 
+
+Runtime overhead: see [benchmark instructions](benchmarks/README.md#native-pytest-overhead). CI publishes measurements for pytest 8 and 9 after compatibility checks pass.
+
+## Report controls and queries
+
+```sh
+uv run pytest --context --context-include assertion,source,related_calls
+uv run pytest --context --context-exclude stdout,stderr,locals
+uv run pytest --context --context-max-event-bytes 8000 --context-redact
+uv run pytest-context failures --file results.jsonl --type TypeError --limit 3
+uv run pytest-context failures --file results.jsonl --fields assertion,source --format yaml
+```
+
+Use native pytest options for execution, selection, capture and terminal output. Named report profiles in `[tool.pytest-context.profiles.NAME]` are activated with `--context-profile NAME`. Use pytest's existing `addopts` for ordinary defaults. The event budget measures compact JSONL bytes, records truncation and never drops failures; mandatory identity can exceed an impossible cap. Redaction is best-effort and does not sanitize native pytest output, node IDs or history identities. See the [report controls guide](https://github.com/RuchirChawdhry/pytest-context/wiki/Report-Controls).

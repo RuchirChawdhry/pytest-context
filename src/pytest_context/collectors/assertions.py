@@ -1,5 +1,6 @@
 """Capture real operands during pytest assertion rewriting, without reevaluation."""
 import ast
+import dis
 import linecache
 import math
 import sys
@@ -92,35 +93,48 @@ def differences(op, left, right, limit):
     return changes[:MAX_ITEMS]
 
 
-# Associate a comparison with the rewritten assertion's actual calling frame.
-def assertion_site():
+# Capture the native hook's call stack, including rewritten user frames.
+def assertion_sites():
     frame = sys._getframe(1)
-    while frame:
-        if (frame.f_globals.get("__name__") == "_pytest.assertion.rewrite"
-                and frame.f_code.co_name == "_call_reprcompare"):
+    candidates = []
+    while frame is not None:
+        code = frame.f_code
+        if code.co_name == "_call_reprcompare":
             caller = frame.f_back
             if caller is not None:
-                return caller, caller.f_lineno
-            return None
+                candidates.append((caller, caller.f_lineno, caller.f_lasti))
+        if "@pytest_ar" in frame.f_globals or any(
+                name.startswith("@py_assert") for name in code.co_varnames):
+            if not any(site[0] is frame for site in candidates):
+                candidates.append((frame, frame.f_lineno, frame.f_lasti))
         frame = frame.f_back
-    return None
+    return candidates
 
 
-# Rewriting can assign different bytecode locations to the comparison and raise.
-def same_assertion(frame, observed_line, failure_line):
-    if observed_line == failure_line:
-        return True
+# Use source spans as corroboration, not an assumption about pytest bytecode lines.
+def assert_span(frame, line):
     try:
         tree = ast.parse("".join(linecache.getlines(frame.f_code.co_filename)))
     except (OSError, SyntaxError, ValueError):
+        return None
+    return next((node for node in ast.walk(tree) if isinstance(node, ast.Assert)
+                 and node.lineno <= line <= (node.end_lineno or node.lineno)), None)
+
+
+# A prior raise in the same frame belongs to a caught assertion, not this failure.
+def same_assertion(frame, observed_line, observed_offset, tb):
+    if tb.tb_lasti <= observed_offset:
         return False
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Assert):
-            end = node.end_lineno or node.lineno
-            if node.lineno <= failure_line <= end:
-                if observed_line is None or observed_line <= 0 or node.lineno <= observed_line <= end:
-                    return True
-    return False
+    if any(i.opname in ("RAISE_VARARGS", "RERAISE")
+           for i in dis.get_instructions(frame.f_code)
+           if observed_offset < i.offset < tb.tb_lasti):
+        return False
+    span = assert_span(frame, tb.tb_lineno)
+    if span is not None:
+        # Rewritten helper calls can carry synthetic line numbers.
+        return True
+    # Some rewritten instructions do not have usable source positions.
+    return observed_line == tb.tb_lineno and observed_line > 0
 
 
 # Snapshot real operands immediately, before mutable application objects change.
@@ -143,11 +157,10 @@ class AssertionCapture:
         self.pending = []
 
     # Observe the hook without replacing pytest's or other plugins' explanation.
-    def observe(self, op, left, right, explanations):
-        site = assertion_site()
-        if site is not None:
-            frame, line = site
-            self.pending.append((frame, line, comparison(op, left, right, explanations, self.limit)))
+    def observe(self, op, left, right):
+        sites = assertion_sites()
+        if sites:
+            self.pending.append((sites, comparison(op, left, right, (), self.limit)))
             self.pending = self.pending[-8:]
 
     # Attach only comparisons belonging to the terminal assertion traceback frame.
@@ -158,9 +171,9 @@ class AssertionCapture:
             tb = exc.__traceback__
             while tb is not None and tb.tb_next is not None:
                 tb = tb.tb_next
-            matches = [record for frame, line, record in self.pending
-                       if tb is not None and frame is tb.tb_frame and same_assertion(frame, line, tb.tb_lineno)
-                       and (message.startswith("assert ") or "\nassert " in message)]
+            matches = [record for sites, record in self.pending
+                       if tb is not None and any(frame is tb.tb_frame and same_assertion(frame, line, offset, tb)
+                                                for frame, line, offset in sites)]
             result = {"kind": "comparison" if matches else "assertion",
                       "explanation": message}
             if matches:

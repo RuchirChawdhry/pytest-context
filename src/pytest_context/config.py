@@ -25,6 +25,10 @@ def add_options(parser):
     group.addoption("--context-profile", default=None, help="Named report profile from pyproject.toml")
     group.addoption("--context-include", default=None, help="Comma-separated diagnostic fields to include")
     group.addoption("--context-exclude", default=None, help="Comma-separated diagnostic fields to exclude")
+    group.addoption("--context-redact", action="store_true", default=None, help="Enable best-effort diagnostic redaction")
+    group.addoption("--context-redact-fields", default=None, help="Comma-separated sensitive name fragments")
+    group.addoption("--context-redact-pattern", action="append", default=None, help="Repeatable regular expression for evidence redaction")
+    group.addoption("--context-max-event-bytes", type=int, default=None, help="Maximum compact JSONL bytes per failure event")
     group.addoption("--context-max-chars", type=int, default=None, help="Maximum characters per text field")
 
 
@@ -65,8 +69,9 @@ def outputs(config):
 def enabled(config):
     return (config.getoption("context_format") is not None
             or config.getoption("context_file") is not None
+            or config.getoption("context_max_event_bytes") is not None
             or any(config.getoption(name) for name in
-                   ("context", "context_output", "context_live", "context_history", "context_include", "context_exclude")))
+                   ("context", "context_output", "context_live", "context_history", "context_include", "context_exclude", "context_max_event_bytes", "context_redact", "context_redact_fields", "context_redact_pattern")))
 
 
 # Apply presets without overriding explicit per-field exclusions or limits.

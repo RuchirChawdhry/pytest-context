@@ -38,7 +38,7 @@ jobs:
     runs-on: ubuntu-slim
     permissions:
       contents: write
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/terminal-captures'
+    if: github.ref == 'refs/heads/main'
     steps:
       - uses: actions/checkout@v4
         with:
