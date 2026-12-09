@@ -32,7 +32,7 @@ def test_assertion_diagnostics(tmp_path):
     # The generated module is explicitly registered so this check exercises the
     # documented rewriting API on both supported pytest major versions.
     (tmp_path / "conftest.py").write_text(
-        "import pytest\\npytest.register_assert_rewrite(\'test_assertions_sample\')\\n",
+        "import pytest\npytest.register_assert_rewrite('test_assertions_sample')\n",
         encoding="utf-8",
     )
     env = dict(os.environ, PYTEST_DISABLE_PLUGIN_AUTOLOAD="1", PYTHONPATH=str(ROOT / "src"))
