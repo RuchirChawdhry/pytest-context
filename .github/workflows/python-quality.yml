@@ -1,0 +1,24 @@
+name: Python quality
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ruff:
+    name: Ruff lint and format
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Shared Python quality checks
+        uses: RuchirChawdhry/ci-workflows/actions/python-checks@2b6a8add05daa5e6bd1b98a6aca46ee7dc1a7b33
+        with:
+          python-version: '3.13'
+          dev-group: quality
+          test-command: ''

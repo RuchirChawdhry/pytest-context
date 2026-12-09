@@ -1,6 +1,5 @@
 """Run reporters against identical, intentionally synthetic pytest cases."""
 import argparse
-import importlib.metadata
 import json
 import os
 from pathlib import Path
@@ -49,22 +48,33 @@ def prepare(name, package, work, env, current):
     if current:
         return Path(sys.executable)
     target = work / "envs" / name
-    python = target / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
-    if not python.is_file():
-        result, _ = execute(["uv", "venv", "--python", sys.executable, str(target)], ROOT, env)
-        if result.returncode:
-            (work / name / "install.log").write_bytes(result.stdout + result.stderr)
-            raise RuntimeError("uv environment creation failed; see install.log")
-    command = ["uv", "pip", "install", "--python", str(python), "pytest>=9,<10"]
+    target.mkdir(parents=True, exist_ok=True)
+    dependencies = ["pytest>=9,<10"]
     if package == "pytest-context":
-        command.append(str(ROOT.parent))
+        dependencies.append(f"pytest-context @ {ROOT.parent.as_uri()}")
     elif package:
-        command.append(package)
-    result, _ = execute(command, ROOT, env)
+        dependencies.append(package)
+    major, minor = sys.version_info[:2]
+    # Each reporter owns a standalone uv project and lock, not an overlay.
+    manifest = (
+        '[project]\nname = "reporter-benchmark"\nversion = "0.0.0"\n'
+        f'requires-python = ">={major}.{minor},<{major}.{minor + 1}"\n'
+        f'dependencies = {json.dumps(dependencies)}\n'
+        '[tool.uv]\npackage = false\n'
+    )
+    (target / "pyproject.toml").write_text(manifest, encoding="utf-8")
+    sync_env = dict(env, UV_PROJECT_ENVIRONMENT=str(target / ".venv"))
+    sync_env.pop("VIRTUAL_ENV", None)
+    command = ["uv", "sync", "--project", str(target), "--python", sys.executable]
+    # Reinstall the checkout even when its version has not changed.
+    if package == "pytest-context":
+        command.extend(["--reinstall-package", package])
+    result, _ = execute(command, target, sync_env)
     (work / name / "install.log").write_bytes(result.stdout + result.stderr)
     if result.returncode:
-        raise RuntimeError("package installation failed; see install.log")
-    return python
+        raise RuntimeError("uv sync failed; see install.log")
+    (work / name / "uv.lock").write_bytes((target / "uv.lock").read_bytes())
+    return target / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 
 
 def plugin_args(python, package, env):
@@ -100,9 +110,11 @@ def main():
         try:
             python = prepare(name, package, work, env, args.current_env)
             plugins = plugin_args(python, package, env)
-            versions, _ = execute(["uv", "pip", "freeze", "--python", str(python)], ROOT, env)
+            # Inspect the actual interpreter without modifying its environment.
+            script = "import importlib.metadata as m; print('\\n'.join(sorted(d.metadata['Name']+'=='+d.version for d in m.distributions())))"
+            versions, _ = execute([str(python), "-c", script], ROOT, env)
             if versions.returncode:
-                raise RuntimeError("uv pip freeze failed: " + versions.stderr.decode(errors="replace"))
+                raise RuntimeError("version inventory failed: " + versions.stderr.decode(errors="replace"))
             (folder / "versions.txt").write_bytes(versions.stdout)
         except (RuntimeError, OSError, subprocess.TimeoutExpired) as exc:
             rows.append({"reporter": name, "status": "unavailable", "error": str(exc)})
