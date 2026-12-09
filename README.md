@@ -118,3 +118,25 @@ context_exclude = ["locals"]
 The same keys work in `pytest.toml` under `[pytest]` and via pytest's native `-o` overrides. All existing report-default keys are registered with the `context_` prefix (hyphens become underscores). Precedence: legacy report defaults, native pytest settings, selected named profile, then CLI/addopts. Defaults remain opt-in unless `context_enabled = true` or an explicit reporting request activates them.
 
 Pytest's built-in `subtests` fixture and `unittest.TestCase.subTest()` produce independent failure records. Each includes a `subtest` object (ID, parameters and optional message), while parent test counts remain separate; completed reports expose separate subtest counts. Native pytest determines execution and exit codes. History matches subtest IDs derived from native labels and repeated-label occurrence numbers. Label changes or reordered identical labels can affect matching; arbitrary runtime values may have unstable representations. Subtest reporting is an evolving native pytest API.
+
+
+## v0.3 — Native pytest intelligence
+
+Python >=3.10 and pytest >=9.2,<10. Existing execution, collection, capture, status, cache and distributed scheduling remain pytest's responsibility.
+
+- Failure events include bounded nested exception groups and notes, collected parameter IDs/names, requested fixtures and observed failing fixture definitions. Parameter values require `--context-args`; use `--context-exclude parameters,fixtures` to omit these fields. Cached fixture failures may lack a fresh observed setup record.
+- Comparisons involving native `pytest.approx()` include expected/actual operands, explicitly configured tolerances and finite scalar differences. No comparison is rerun. Rich custom values remain opaque; no attempt is made to recreate pytest's tolerance engine.
+- Parent outcome totals distinguish expected failures, unexpected passes, strict XPASS and setup/teardown errors. Subtests retain separate totals. Legacy passed/failed/skipped totals remain available.
+- `--context-warnings` adds bounded warning details (up to 100) to run_end; counts reflect warnings delivered by pytest before report finalization, not suppressed or late shutdown warnings.
+- `--context-cache-history` uses pytest's cache under `pytest-context/history-v1`; do not combine it with `--context-history PATH`. Cache history is cleared by native `--cache-clear`; use file history for an atomic external baseline. Concurrent runs sharing the same cache can race.
+- `--context-inventory` emits batches of selected node IDs without collecting again, including `--collect-only`. Serial runs include deselected counts; xdist uses the first worker's reported collection, with mismatch detection left to xdist.
+- Native report transport carries a versioned diagnostic envelope; only the controller writes output. Workers must run the same plugin version.
+
+```sh
+uv run pytest --context --context-args --context-warnings
+uv run pytest --context-cache-history
+uv run pytest --collect-only --context-inventory
+uv run pytest -n 2 --context-inventory --context-cache-history
+```
+
+Native typed settings: `context_warnings = true`, `context_cache_history = true`, `context_inventory = true` under `[tool.pytest]` or `[pytest]` in pytest.toml. Named profiles remain supported. Default output remains failure-first. Existing schema 1 fields are retained, with optional new evidence and inventory events. Reports may expose sensitive IDs and values; redaction is best-effort.

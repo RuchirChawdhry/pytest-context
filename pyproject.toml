@@ -4,10 +4,10 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pytest-context"
-version = "0.2.0"
+version = "0.3.0"
 description = "Failure-first, agent-oriented pytest diagnostics"
 requires-python = ">=3.10"
-dependencies = ["pytest>=9.2,<10", "PyYAML>=6,<7", "tomli-w>=1,<2", "tomli>=2; python_version < '3.11'"]
+dependencies = ["pytest>=9.2,<10", "PyYAML>=6,<7", "tomli-w>=1,<2", "tomli>=2; python_version < '3.11'", "exceptiongroup>=1.2; python_version < '3.11'"]
 
 readme = "README.md"
 
