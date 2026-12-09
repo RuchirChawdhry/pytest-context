@@ -58,9 +58,13 @@ def detail(event):
 # Successful tests only contribute to the summary.
 def summary(document):
     end = document["events"][-1]
-    return (f'{end["passed"]} passed, {end["failed"]} failed, {end["skipped"]} skipped, '
+    result = (f'{end["passed"]} passed, {end["failed"]} failed, {end["skipped"]} skipped, '
             f'{end["collection_errors"]} collection errors; '
             f'{end["failure_events"]} failure events; exit {end["exit_code"]}')
+    if "delta" in end:
+        delta = end["delta"]
+        result += "\nHistory: " + ", ".join(f"{len(delta[key])} {key}" for key in ("new", "persistent", "resolved", "changed", "not_run"))
+    return result
 
 
 # Provide a complete text report with no native pytest progress noise.

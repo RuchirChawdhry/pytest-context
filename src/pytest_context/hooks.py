@@ -14,9 +14,11 @@ from .renderers.text import failure_text
 
 class Reporter:
     # Keep session state isolated from other pytest invocations.
-    def __init__(self, config, storage):
+    def __init__(self, config, storage, history=None):
         self.config = config
         self.storage = storage
+        self.history = history
+        self.phases = {}
         self.run = Run()
         self.outcomes = {}
         self.durations = defaultdict(float)
@@ -66,6 +68,8 @@ class Reporter:
     # Track test outcomes by node ID, counting teardown failures only once.
     def pytest_runtest_logreport(self, report):
         self.durations[report.nodeid] += report.duration
+        if self.history is not None:
+            self.phases[(report.nodeid, report.when)] = report.outcome
         current = self.outcomes.get(report.nodeid)
         if report.failed:
             self.outcomes[report.nodeid] = "failed"
@@ -95,6 +99,8 @@ class Reporter:
             payload["streams"] = streams(report, self.limit)
         event = self.run.event("failure", **payload)
         self.storage.write(event)
+        if self.history is not None:
+            self.history.observe(event)
         if self.config.getoption("context_live"):
             terminal = self.config.pluginmanager.getplugin("terminalreporter")
             if terminal:
@@ -103,9 +109,10 @@ class Reporter:
     # Preserve pytest's exit status and distinguish failed tests from failed phases.
     def pytest_sessionfinish(self, session, exitstatus):
         counts = Counter(self.outcomes.values())
+        extra = {"delta": self.history.finish(self.phases, int(exitstatus))} if self.history is not None else {}
         self.storage.write(self.run.event("run_end", timestamp_ms=time_ns() // 1_000_000, exit_code=int(exitstatus),
             collected=session.testscollected, passed=counts["passed"], failed=counts["failed"],
             skipped=counts["skipped"], collection_errors=self.collection_errors,
-            failure_events=self.run.failures, groups=self.run.groups, source_groups=dict(self.source_groups)))
+            failure_events=self.run.failures, groups=self.run.groups, source_groups=dict(self.source_groups), **extra))
 
         self.storage.finish(self.outcomes, self.durations)

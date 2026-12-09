@@ -15,6 +15,7 @@ def add_options(parser):
     group.addoption("--context-file", default=None, help="Output path, stdout or stderr")
     group.addoption("--context-output", action="append", default=[], metavar="FORMAT=DEST",
                     help="Repeatable output; DEST is path, stdout or stderr")
+    group.addoption("--context-history", metavar="PATH", default=None, help="Compare with and update a failure history file")
     group.addoption("--context-live", action="store_true", help="Show compact failures immediately")
     group.addoption("--context-no-source", action="store_true", help="Exclude function source")
     group.addoption("--context-no-streams", action="store_true", help="Exclude captured output")
@@ -58,7 +59,7 @@ def outputs(config):
 # Explicit output options also opt into the plugin.
 def enabled(config):
     return any(config.getoption(name) for name in
-               ("context", "context_format", "context_file", "context_output", "context_live"))
+               ("context", "context_format", "context_file", "context_output", "context_live", "context_history"))
 
 
 # Apply presets without overriding explicit per-field exclusions or limits.
