@@ -92,7 +92,11 @@ def pytest_configure(config):
         if terminal is not None:
             config.pluginmanager.unregister(terminal)
     try:
-        storage = Storage(targets, {"stdout": sys.stdout, "stderr": sys.stderr})
+        storage = Storage(
+            targets,
+            {"stdout": sys.stdout, "stderr": sys.stderr},
+            compact=config.getoption("context_compact"),
+        )
     except OSError as exc:
         raise pytest.UsageError(f"cannot open context report: {exc}") from exc
     config.add_cleanup(storage.close)

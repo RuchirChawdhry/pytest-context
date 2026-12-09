@@ -1,10 +1,11 @@
 """Capture the final pytest outcome and retain failure-first evidence."""
 
 from collections import Counter, defaultdict
-from time import time_ns
+from time import monotonic_ns, time_ns
 
 import pytest
 
+from .collectors.agentic import attribution, dependencies, mock_evidence, revision
 from .collectors.assertions import AssertionCapture
 from .collectors.calls import CallCapture
 from .collectors.exceptions import from_exception_info, report_error
@@ -48,14 +49,23 @@ class Reporter:
         self.assertions = AssertionCapture(self.limit)
         self.calls = CallCapture(config)
         self.active_item = None
+        self.revision = None
+        self.metrics = config.getoption("context_metrics")
+        self.flush_total = self.flush_max = self.flush_count = 0
 
     # Record run metadata before collection starts.
     def pytest_sessionstart(self, session):
         if self.storage is None:
             return
+        metadata = {}
+        if self.config.getoption("context_revision"):
+            self.revision = revision(self.config.rootpath)
+            if self.revision:
+                metadata["revision"] = self.revision
         self.storage.write(
             self.run.event(
                 "run_start",
+                **metadata,
                 pytest=pytest.__version__,
                 timestamp_ms=time_ns() // 1_000_000,
             )
@@ -115,13 +125,23 @@ class Reporter:
                 if param is not None:
                     report.context_error["parameters"] = param
                 assertion = self.assertions.consume(
-                    exc, report.context_error["message"]
+                    exc,
+                    report.context_error["message"],
+                    include_source=not self.config.getoption("context_no_source"),
                 )
                 if assertion is not None:
                     report.context_error["assertion"] = assertion
+                if self.config.getoption("context_mocks") and isinstance(exc, AssertionError):
+                    mock = mock_evidence(exc, self.limit)
+                    if mock:
+                        report.context_error["mock"] = mock
                 if report.when == "call":
                     report.context_error["call_capture"] = self.calls.status
                     report.context_error["related_calls"] = self.calls.evidence()
+                if self.config.getoption("context_dependencies"):
+                    report.context_error["dependencies"] = dependencies(
+                        report.context_error, self.config.rootpath
+                    )
         finally:
             self.assertions.clear()
             if report.when == "call":
@@ -234,9 +254,13 @@ class Reporter:
 
     # Emit every failed phase immediately; grouping never drops occurrences.
     def failure(self, report, phase, subtest=None, native_category=None):
+        started = monotonic_ns() if self.metrics else 0
         error = getattr(report, "context_error", None) or report_error(
             report, self.limit
         )
+        origin = attribution(error, report.nodeid)
+        if origin:
+            error["attribution"] = origin
         group = fingerprint(report.nodeid, phase, error)
         self.run.failures += 1
         self.run.groups[group] = self.run.groups.get(group, 0) + 1
@@ -246,7 +270,15 @@ class Reporter:
             "fingerprint": group,
             "first_failure": self.run.failures == 1,
             "error": error,
+            "rerun": {
+                "argv": ["uv", "run", "pytest", "--context"]
+                + (["--", report.nodeid] if report.nodeid else [])
+            },
         }
+        if self.revision:
+            payload["revision"] = self.revision
+        if self.metrics:
+            payload["latency"] = {"controller_processing_ns": 0}
         if native_category is not None:
             payload["outcome"] = native_category
         if subtest is not None:
@@ -264,8 +296,18 @@ class Reporter:
         event = project(event, *self.config.stash[FIELDS])
         if self.config.stash[REDACTOR] is not None:
             event = self.config.stash[REDACTOR].event(event)
+        if "latency" in event:
+            event["latency"]["controller_processing_ns"] = monotonic_ns() - started
         event = bound_event(event, self.config.getoption("context_max_event_bytes"))
-        self.storage.write(event)
+        if self.metrics:
+            before_write = monotonic_ns()
+            self.storage.write(event)
+            elapsed = monotonic_ns() - before_write
+            self.flush_count += 1
+            self.flush_total += elapsed
+            self.flush_max = max(self.flush_max, elapsed)
+        else:
+            self.storage.write(event)
         if self.history is not None:
             self.history.observe(event)
         if self.config.getoption("context_live"):
@@ -287,6 +329,12 @@ class Reporter:
         )
         extra.update(self.warnings.summary(self.config.stash[REDACTOR]))
         extra["outcomes"] = outcome_counts(self.categories)
+        if self.metrics:
+            extra["latency"] = {
+                "failure_writes": self.flush_count,
+                "write_total_ns": self.flush_total,
+                "write_max_ns": self.flush_max,
+            }
         if any(self.subtests.counts.values()):
             extra["subtests"] = dict(self.subtests.counts)
         self.storage.write(
