@@ -43,7 +43,7 @@ jobs:
           # Fixable violations are committed even when manual lint errors remain.
           uv run --no-sync ruff check --fix --unsafe-fixes --exit-zero .
           uv run --no-sync ruff format .
-          git add -u -- '*.py' '*.pyi' '*.ipynb'
+          git ls-files -z -- '*.py' '*.pyi' '*.ipynb' | xargs -0 -r git add -u --
           if git diff --cached --quiet; then
             echo "No Ruff changes."
             exit 0
