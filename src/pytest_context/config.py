@@ -42,6 +42,7 @@ def add_options(parser):
         metavar="FORMAT=DEST",
         help="Repeatable output; DEST is path, stdout, - or stderr",
     )
+    group.addoption("--context-inventory", action="store_true", default=None, help="Export selected test IDs from native collection")
     group.addoption("--context-cache-history", action="store_true", default=None, help="Store failure identities using pytest cache")
     group.addoption("--context-warnings", action="store_true", default=None, help="Include bounded native pytest warnings")
     group.addoption(
@@ -180,6 +181,7 @@ def enabled(config):
                 "context_output",
                 "context_live",
                 "context_history",
+                "context_inventory",
                 "context_cache_history",
                 "context_warnings",
                 "context_include",

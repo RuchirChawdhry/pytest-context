@@ -9,6 +9,7 @@ from .collectors.assertions import AssertionCapture
 from .collectors.calls import CallCapture
 from .collectors.exceptions import from_exception_info, report_error
 from .collectors.fixtures import fixture_context, fixture_definition
+from .collectors.inventory import batches
 from .collectors.parameters import parameters
 from .collectors.streams import streams
 from .collectors.subtests import Subtests, is_subtest
@@ -34,6 +35,8 @@ class Reporter:
         self.categories = {}
         self.durations = defaultdict(float)
         self.collection_errors = 0
+        self.deselected = 0
+        self.inventory_written = False
         self.subtests = Subtests()
         self.warnings = Warnings(config)
         self.source_groups = defaultdict(int)
@@ -153,6 +156,38 @@ class Reporter:
     def pytest_warning_recorded(self, warning_message, when, nodeid, location):
         if self.storage is not None:
             self.warnings.record(warning_message, when, nodeid)
+
+    # Count actual deselections from pytest's native selection plugins.
+    def pytest_deselected(self, items):
+        self.deselected += len(items)
+
+    # Emit selected inventory only on explicit request and only once per run.
+    def write_inventory(self, nodeids, deselected=None):
+        if self.storage is None or self.inventory_written or not self.config.getoption("context_inventory"):
+            return
+        self.inventory_written = True
+        for batch in batches(nodeids, deselected):
+            self.storage.write(self.run.event("inventory", **batch))
+
+    # In serial runs pytest's completed collection is authoritative.
+    def pytest_collection_finish(self, session):
+        if self.config.getoption("numprocesses", default=None) not in (None, 0, "0"):
+            return
+        if self.storage is not None and self.config.getoption("context_inventory"):
+            self.write_inventory([item.nodeid for item in session.items], self.deselected)
+
+    # xdist reports the ordered collection from each worker; publish once.
+    @pytest.hookimpl(optionalhook=True)
+    def pytest_xdist_node_collection_finished(self, node, ids):
+        self.write_inventory(ids)
+
+    # Attach native collection crash locations before distributed serialization.
+    @pytest.hookimpl(wrapper=True)
+    def pytest_make_collect_report(self, collector):
+        report = yield
+        if report.failed:
+            report.context_error = report_error(report, self.limit)
+        return report
 
     # Report broken imports and other collection failures independently.
     def pytest_collectreport(self, report):

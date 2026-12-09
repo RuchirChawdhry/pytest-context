@@ -116,6 +116,11 @@ def summary(document):
         result += "\nSubtests: " + ", ".join(
             f"{count} {status}" for status, count in end["subtests"].items()
         )
+    inventory = [event for event in document["events"] if event["event"] == "inventory"]
+    if inventory:
+        result += f"\nSelected tests: {inventory[0]['selected_count']}"
+        for batch in inventory:
+            result += "".join("\n  " + nodeid for nodeid in batch["nodeids"])
     if end.get("warning_count"):
         result += f"\nWarnings: {end['warning_count']}"
         for warning in end.get("warnings", []):
@@ -161,7 +166,7 @@ def success_line(document):
 # Provide a complete text report with no native pytest progress noise.
 def render(document):
     end = document["events"][-1]
-    if end["exit_code"] == 0 and end["failure_events"] == 0:
+    if end["exit_code"] == 0 and end["failure_events"] == 0 and not end.get("warnings") and not any(event["event"] == "inventory" for event in document["events"]):
         return success_line(document) + "\n"
     blocks = [detail(e) for e in document["events"] if e["event"] == "failure"]
     return "\n\n".join(["pytest-context", *blocks, summary(document)]) + "\n"
