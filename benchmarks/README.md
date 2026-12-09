@@ -4,11 +4,11 @@ This is an intentionally failing black-box fixture corpus, not the plugin's own 
 
 ## Run
 
-    uv run --python 3.13 python benchmarks/run.py
+    uv run --no-project --python 3.13 python benchmarks/run.py
     uv run --python 3.13 python benchmarks/run.py --reporter pytest --reporter pytest-context --current-env
-    uv run --python 3.13 python benchmarks/run.py --reporter pytest-receptor --scenario mixed
+    uv run --no-project --python 3.13 python benchmarks/run.py --reporter pytest-receptor --scenario mixed
 
-The default uses uv to create isolated virtual environments and install pytest 9.x plus one reporter per environment. Use Python 3.13 for the default reporter matrix; `--current-env` instead uses the invoking interpreter and its already installed packages. `uv pip freeze` records versions without requiring pip inside each environment. Plugin autoload is disabled and the reporter's pytest11 entry point is explicitly loaded. Installed versions are captured in versions.txt; these first runs resolve available releases, not a lockfile. Pin exact versions after the first successful comparison. Each scenario has a clean copy of the same inputs, a deterministic order, no pytest cache, and color disabled for machine comparison.
+The default creates one standalone uv project per reporter, with pytest 9.x and one reporter as declared dependencies. `uv sync` manages each isolated environment and its lockfile. Use Python 3.13 for the default reporter matrix; `--current-env` instead uses the invoking interpreter and its already installed packages. Python's `importlib.metadata` records installed versions without pip. Plugin autoload is disabled and the reporter's pytest11 entry point is explicitly loaded. Installed versions are captured in versions.txt; the generated `uv.lock` is retained alongside each reporter's results and reused on subsequent runs in the same output directory. Fresh CI jobs resolve available releases. Each scenario has a clean copy of the same inputs, a deterministic order, no pytest cache, and color disabled for machine comparison.
 
 | Scenario | Expected pytest exit | Contents |
 | --- | --- | --- |
@@ -44,6 +44,6 @@ Capture real terminal output and report files from the runs, not mockups. Use th
 
 ## Compare the local plugin
 
-    uv run --python 3.13 python benchmarks/run.py --reporter pytest-context
+    uv run --no-project --python 3.13 python benchmarks/run.py --reporter pytest-context
 
 The runner installs pytest-context from the local checkout, never from PyPI. Use --current-env after editable installation to avoid environment creation. The plugin is evaluated on the same four scenarios and its JSONL artifact is retained.
