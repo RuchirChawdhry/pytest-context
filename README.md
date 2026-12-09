@@ -1,10 +1,10 @@
+# pytest-context
+
 <p align="center">
   <a href="assets/pytest-context.webp">
     <img src="assets/pytest-context.webp" alt="pytest-context emblem — geometric stained-glass test diagnostics" width="360" />
   </a>
 </p>
-
-# pytest-context
 
 Failure-first, agent-friendly pytest diagnostics. No inference; native serializers for YAML and TOML.
 
