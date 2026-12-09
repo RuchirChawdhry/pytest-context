@@ -20,7 +20,7 @@ uv run pytest-context summary
 
 The plugin is inactive without --context. The default artifact is .pytest-context/report.jsonl; override it with --context-file PATH. Each failure event is flushed immediately, carries a run ID and sequence, and contains its test ID, phase, exception, relevant traceback frames, function source and captured output. Passing tests only contribute to the final summary. Fingerprints group repeated failures without discarding them. Pytest's native exit codes are retained.
 
---context-live adds compact immediate terminal messages; --tb=no suppresses the duplicate native traceback. --context-no-source and --context-no-streams suppress those fields. --context-locals opts in to scalar local values. --context-max-chars limits individual text fields (default 4000). Do not share report artifacts without review: source, messages, local values and output may contain secrets. Capture depends on pytest capture settings; -s disables normal stdout capture. Serial pytest only; use -n0 when xdist is installed.
+--context-live adds compact immediate terminal messages; --tb=no suppresses the duplicate native traceback. --context-no-source and --context-no-streams suppress those fields. --context-locals opts in to scalar local values. --context-max-chars limits individual text fields (default 4000). Do not share report artifacts without review: source, messages, local values and output may contain secrets. Capture depends on pytest capture settings; -s disables normal stdout capture. Parallel execution is supported with the optional parallel extra (pytest-xdist).
 
 ## Development
 
@@ -45,8 +45,28 @@ Output flags implicitly enable the plugin. Without a destination, reports use .p
 
 ## Scope
 
-Historical delta, parallel execution and stronger redaction remain future work. General benchmarks cover elapsed time, memory, report size and correctness. Agent orchestration/integration and comparative token-efficiency benchmarking are explicitly out of scope. Existing baseline comparisons are retained as development fixtures, not a token-efficiency project.
+Stronger redaction and additional outcome/schema validation remain future work. General benchmarks cover elapsed time, memory, report size and correctness. Agent orchestration/integration and comparative token-efficiency benchmarking are explicitly out of scope. Existing baseline comparisons are retained as development fixtures, not a token-efficiency project.
 
 ## Structured assertions
 
 Rewritten assertions capture the actual comparison operator and left/right operands from pytest's assertion explanation hook. Native scalar values, bounded safe representations, selected dictionary and sequence differences, and pytest's original explanation are included in error.assertion. Left/right reflect source operand order; actual/expected are not inferred. Custom objects are opaque and unrewritten/explicit AssertionError falls back to its original message. No assertion expression is reevaluated. Compound assertions may supply multiple observed comparisons; not every comparison is necessarily independently false. The collector uses the pytest rewrite call site to associate evidence with the terminal assertion frame and falls back if unavailable. Source and values remain potentially sensitive.
+
+
+## v0.2 diagnostic options
+
+```sh
+uv run pytest --context --context-args
+uv run pytest --context --context-verbosity minimal
+uv run pytest --context --context-verbosity full
+uv run pytest --context --context-history .pytest-context/history.json
+uv sync --extra parallel
+uv run pytest -n 2 --context-output jsonl=stdout
+```
+
+- Standard reports include up to eight distinct recently observed project functions, including functions that returned before an assertion failed. The call-phase observer is bounded and uses Python's current-thread profiling facility inside pytest's native execution hook. It does not reexecute functions, replace an existing profiler, observe background threads, or identify a definitive causal function. No-source disables it unless arguments were requested.
+- Arguments are opt-in. Entry snapshots are available for observed calls, and failure-time snapshots for visible project traceback frames. Custom objects are opaque, and sensitive argument names receive basic redaction. Source, assertion operands, output and node IDs can still contain secrets.
+- Minimal omits source/streams and keeps one traceback frame; standard retains up to eight and full up to 24. Per-field limits are 800/4000/16000 characters respectively unless explicitly overridden. Full does not enable sensitive arguments/locals.
+- Source groups use the terminal visible project location, exception type and phase, independently of the test-family fingerprint. All failures remain independent.
+- Optional history stores only failure identities and compares with the previous baseline. A previous failure is resolved only when the same phase passes; unrun/skipped entries remain unresolved. A different fingerprint in a failed phase is classified as changed (and the new fingerprint as new). Aborted runs do not replace the baseline; use a separate history file for concurrent invocations.
+- With xdist, workers enrich native pytest reports and the controller owns output, sequencing, summary and history. JSONL ordering reflects controller arrival order. Use the same plugin environment on all workers.
+
