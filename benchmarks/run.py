@@ -85,6 +85,7 @@ def main():
     parser.add_argument("--scenario", choices=SCENARIOS, action="append")
     parser.add_argument("--out", type=Path, default=ROOT / "results")
     parser.add_argument("--current-env", action="store_true", help="Use already installed packages; no network installation")
+    parser.add_argument("--color", choices=("yes", "no", "auto"), default="no")
     args = parser.parse_args()
     work = args.out.resolve()
     work.mkdir(parents=True, exist_ok=True)
@@ -111,7 +112,7 @@ def main():
             # Copy inputs into a fresh worktree so caches and sidecar reports cannot leak.
             suite = out / "suite"
             shutil.copytree(SUITE, suite, ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache"))
-            command = [str(python), "-m", "pytest", "-p", "no:cacheprovider", "--color=no", *plugins,
+            command = [str(python), "-m", "pytest", "-p", "no:cacheprovider", f"--color={args.color}", *plugins,
                        *[flag.format(out=out.as_posix()) for flag in flags], *cases]
             try:
                 result, seconds = execute(command, suite, env)
