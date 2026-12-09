@@ -12,6 +12,7 @@ from .processors.delta import History
 from .processors.redaction import Redactor
 from .profiles import apply_profiles, register_ini
 from .storage import Storage
+from .state import REDACTOR, REPORTER
 
 
 # Expose the opt-in flags through pytest's normal CLI.
@@ -28,7 +29,7 @@ def pytest_configure(config):
         return
     apply_verbosity(config)
     apply_fields(config)
-    config._context_redactor = None
+    config.stash[REDACTOR] = None
     fields = config.getoption("context_redact_fields")
     patterns = config.getoption("context_redact_pattern") or []
     if config.getoption("context_redact") or fields is not None or patterns:
@@ -38,7 +39,7 @@ def pytest_configure(config):
         if names is not None and not all(names):
             raise pytest.UsageError("redaction field names must not be empty")
         try:
-            config._context_redactor = Redactor(names, patterns)
+            config.stash[REDACTOR] = Redactor(names, patterns)
         except re.error as exc:
             raise pytest.UsageError(
                 f"invalid context redaction pattern: {exc}"
@@ -51,7 +52,8 @@ def pytest_configure(config):
     # Workers enrich native TestReports; pytest/xdist serializes their primitive fields.
     # Only the controller owns files, run identity, history and sequence numbers.
     if hasattr(config, "workerinput"):
-        config.pluginmanager.register(Reporter(config, None), "context-reporter")
+        config.stash[REPORTER] = Reporter(config, None)
+        config.pluginmanager.register(config.stash[REPORTER], "context-reporter")
         return
     targets = outputs(config)
     history = None
@@ -80,6 +82,5 @@ def pytest_configure(config):
     except OSError as exc:
         raise pytest.UsageError(f"cannot open context report: {exc}") from exc
     config.add_cleanup(storage.close)
-    config.pluginmanager.register(
-        Reporter(config, storage, history), "context-reporter"
-    )
+    config.stash[REPORTER] = Reporter(config, storage, history)
+    config.pluginmanager.register(config.stash[REPORTER], "context-reporter")

@@ -15,6 +15,7 @@ from .processors.budget import bound_event
 from .processors.fields import project
 from .processors.fingerprints import fingerprint, source_fingerprint
 from .renderers.text import failure_text
+from .state import FIELDS, REDACTOR
 
 
 class Reporter:
@@ -152,9 +153,9 @@ class Reporter:
         if not self.config.getoption("context_no_streams"):
             payload["streams"] = streams(report, self.limit)
         event = self.run.event("failure", **payload)
-        event = project(event, *self.config._context_fields)
-        if self.config._context_redactor is not None:
-            event = self.config._context_redactor.event(event)
+        event = project(event, *self.config.stash[FIELDS])
+        if self.config.stash[REDACTOR] is not None:
+            event = self.config.stash[REDACTOR].event(event)
         event = bound_event(event, self.config.getoption("context_max_event_bytes"))
         self.storage.write(event)
         if self.history is not None:

@@ -4,6 +4,8 @@ from pathlib import Path
 
 import pytest
 
+from .state import FIELDS
+
 FORMATS = {
     "json": "json",
     "json-ctrf": "ctrf.json",
@@ -232,4 +234,4 @@ def apply_fields(config):
         config.option.context_args = False
     if "locals" in exclude:
         config.option.context_locals = False
-    config._context_fields = (include, exclude)
+    config.stash[FIELDS] = (include, exclude)
