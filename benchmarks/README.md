@@ -1,0 +1,43 @@
+# Reporter comparison baseline
+
+This is an intentionally failing black-box fixture corpus, not the plugin's own unit tests. Run it before implementing pytest-context. No synthetic failure should be "fixed".
+
+## Run
+
+    python benchmarks/run.py
+    python benchmarks/run.py --reporter pytest --reporter pytest-json-report --current-env
+    python benchmarks/run.py --reporter pytest-receptor --scenario mixed
+
+The default creates isolated virtual environments and installs pytest 9.x plus one reporter per environment. Plugin autoload is disabled and the reporter's pytest11 entry point is explicitly loaded. Installed versions are captured in versions.txt; these first runs resolve available releases, not a lockfile. Pin exact versions after the first successful comparison. Each scenario has a clean copy of the same inputs, a deterministic order, no pytest cache, and color disabled for machine comparison.
+
+| Scenario | Expected pytest exit | Contents |
+| --- | --- | --- |
+| success | 0 | 4 passes, including parametrization and function stdout |
+| failure | 1 | 7 call failures, 1 setup error, 1 teardown error; teardown case has a passing call |
+| mixed | 1 | both suites together |
+| collection | 2 | deliberate import error |
+
+The harness exits 0 only when all requested runs have the expected pytest exit code and required output files. This is a smoke check, not a full report-fidelity validator. Individual failures are expected; missing plugins, missing reports, timeouts and unexpected exits are not.
+
+## Compare
+
+- Native pytest and native compact output (-q --tb=short).
+- pytest-json-ctrf, pytest-json-report, pytest-reportlog.
+- pytest-receptor (llm), pytest-agent-digest (terminal and file), pytest-instafail.
+
+Record stdout, stderr, the unmodified reports, commands, exit codes, wall time and byte counts. The time includes subprocess startup; it is not a controlled overhead benchmark. Token counts must use the same actual tokenizer/model for all outputs; bytes are not tokens. Compare terminal output and report payload separately and also the exact input an agent would receive. Assess exception location/type, assertion details, printed production-function output, logging, repeated failures, fixture errors, collection errors, and time to first visible failure. First-failure timing, token counts and semantic report checks are not yet automated.
+
+## Screenshots
+
+Capture real terminal output and report files from the runs, not mockups. Use the same terminal width, theme and font; preserve the exact command in the capture. Save PNGs in ../screenshots/baseline/<reporter>/<scenario>.png (relative to this directory). If a report spans multiple screens, number the captures. Raw text is the source of truth; screenshots are visual documentation.
+
+## References
+
+- https://docs.pytest.org/en/stable/how-to/output.html
+- https://docs.pytest.org/en/latest/how-to/plugins.html
+- https://pypi.org/project/pytest-json-ctrf/
+- https://pypi.org/project/pytest-json-report/
+- https://github.com/pytest-dev/pytest-reportlog
+- https://www.uibcdf.org/pytest-receptor/usage.html
+- https://callowayproject.github.io/pytest-agent-digest/reference/options/
+- https://pypi.org/project/pytest-instafail/

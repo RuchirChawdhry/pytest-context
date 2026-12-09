@@ -1,0 +1,29 @@
+name: Reporter baseline
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'benchmarks/**'
+      - '.github/workflows/reporter-baseline.yml'
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        reporter: [pytest, pytest-compact, pytest-json-ctrf, pytest-json-report, pytest-reportlog, pytest-receptor, pytest-agent-digest, pytest-instafail]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python benchmarks/run.py --reporter ${{ matrix.reporter }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: baseline-${{ matrix.reporter }}
+          path: |
+            benchmarks/results/${{ matrix.reporter }}/
+            benchmarks/results/summary.json
