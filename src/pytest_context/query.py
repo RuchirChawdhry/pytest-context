@@ -12,3 +12,52 @@ def events(path="-"):
             if not line.endswith("\n"):
                 break
             yield json.loads(line)
+
+
+# Filter existing evidence; no pytest invocation, collection or test selection.
+def paths(error):
+    for frame in error.get("frames", []) + error.get("related_calls", []):
+        if "file" in frame:
+            yield frame["file"]
+    for relation in ("cause", "context"):
+        if relation in error:
+            yield from paths(error[relation])
+
+
+# Stream matching events; historical commands return identities from the final summary.
+def select(records, command, *, fingerprint=None, exception=None, path=None, phase=None,
+           limit=None, fields=None):
+    from fnmatch import fnmatchcase
+    from .processors.fields import project
+    count = 0
+    if limit == 0:
+        return
+    for event in records:
+        if command in ("first", "failures", "errors"):
+            if event.get("event") != "failure":
+                continue
+            if fingerprint and fingerprint not in (event.get("fingerprint"), event.get("source_fingerprint")):
+                continue
+            if exception and event["error"]["type"] != exception:
+                continue
+            if phase and event["phase"] != phase:
+                continue
+            if path and not any(fnmatchcase(p, path) for p in paths(event["error"])):
+                continue
+            yield project(event, fields)
+            count += 1
+            if command == "first" or (limit is not None and count >= limit):
+                return
+        elif event.get("event") == "run_end":
+            if command == "summary":
+                yield event
+            elif command == "groups":
+                yield {"groups": event.get("groups", {}), "source_groups": event.get("source_groups", {})}
+            else:
+                if "delta" not in event:
+                    raise ValueError("report has no failure history; use --context-history during the run")
+                for record in event["delta"].get(command, [])[:limit]:
+                    yield record
+            return
+    if command not in ("first", "failures", "errors"):
+        raise ValueError("report has no completed run summary")

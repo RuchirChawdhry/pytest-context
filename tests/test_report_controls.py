@@ -24,3 +24,21 @@ def test_profiles(tmp_path):
     _, records = run_suite(tmp_path, "--context-profile", "agent", "--context-include", "stdout", "--context-verbosity", "full")
     assert "assertion" not in records[1]["error"]
     assert any("visible" in s["text"] for s in records[1]["streams"])
+
+
+# Query a persisted report in another process, without executing tests again.
+def test_query(tmp_path):
+    import json
+    import subprocess
+    import sys
+    (tmp_path / "test_fields.py").write_text("def test_bad():\n    raise TypeError('bad')\n")
+    _, records = run_suite(tmp_path)
+    report = tmp_path / "report.jsonl"
+    report.write_text("".join(json.dumps(r) + "\n" for r in records))
+    from pytest_context.query import events, select
+    matches = list(select(events(report), "failures", exception="TypeError", path="test_fields.py",
+                          phase="call", fields={"traceback"}, limit=1))
+    assert len(matches) == 1
+    assert "streams" not in matches[0]
+    assert list(select(events(report), "groups"))[0]["groups"]
+    assert not list(select(events(report), "failures", exception="ValueError"))
