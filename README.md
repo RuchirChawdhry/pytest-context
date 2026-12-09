@@ -1,6 +1,6 @@
 # pytest-context
 
-Failure-first, agent-friendly pytest diagnostics. No inference or additional runtime dependencies beyond pytest.
+Failure-first, agent-friendly pytest diagnostics. No inference; native serializers for YAML and TOML.
 
 ## Install and run
 
@@ -21,4 +21,17 @@ The plugin is inactive without --context. The default artifact is .pytest-contex
 
 The existing [reporter comparison harness](benchmarks/README.md) includes deliberately failing synthetic cases. Do not fix those failures. See [screenshot conventions](screenshots/baseline/README.md).
 
-Initial scope: JSONL, compact live output, first/all failure query CLI and summary. Structured operands, JSON/CTRF, historical delta, parallel execution, robust redaction and measured token budgets are future work.
+## Report formats and destinations
+
+Seven formats: json, json-ctrf (alias ctrf), yaml (yml), jsonl, toml, text (txt), markdown (md).
+
+    pytest --context-format json --context-file stdout
+    pytest --context-format yaml --context-file stderr
+    pytest --context-format toml --context-file report.toml
+    pytest --context-output jsonl=events.jsonl --context-output markdown=stdout
+
+Output flags implicitly enable the plugin. Without a destination, reports use .pytest-context/report.<extension>. Repeat --context-output FORMAT=DEST for multiple destinations. Do not mix it with --context-format/--context-file. Stream destinations suppress native pytest terminal reporting and require captured output (not -s or tee-sys). Third-party plugins writing directly to streams may still interfere. JSONL flushes during execution; all other formats finish at session end. Existing query CLI reads native JSONL only. CTRF includes all completed test outcomes and puts collection failures and detailed native evidence in namespaced extra fields.
+
+## Scope
+
+Structured operands, historical delta, parallel execution and stronger redaction remain future work. General benchmarks cover elapsed time, memory, report size and correctness. Agent orchestration/integration and comparative token-efficiency benchmarking are explicitly out of scope. Existing baseline comparisons are retained as development fixtures, not a token-efficiency project.

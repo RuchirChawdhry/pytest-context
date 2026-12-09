@@ -1,5 +1,6 @@
 """Capture the final pytest outcome and retain failure-first evidence."""
-from collections import Counter
+from collections import Counter, defaultdict
+from time import time_ns
 import pytest
 from .collectors.exceptions import exception_record, report_error
 from .collectors.streams import streams
@@ -15,12 +16,13 @@ class Reporter:
         self.storage = storage
         self.run = Run()
         self.outcomes = {}
+        self.durations = defaultdict(float)
         self.collection_errors = 0
         self.limit = config.getoption("context_max_chars")
 
     # Record run metadata before collection starts.
     def pytest_sessionstart(self, session):
-        self.storage.write(self.run.event("run_start", pytest=pytest.__version__))
+        self.storage.write(self.run.event("run_start", pytest=pytest.__version__, timestamp_ms=time_ns() // 1_000_000))
 
     # Capture live exception details before frame objects disappear.
     @pytest.hookimpl(wrapper=True, tryfirst=True)
@@ -32,6 +34,7 @@ class Reporter:
 
     # Track test outcomes by node ID, counting teardown failures only once.
     def pytest_runtest_logreport(self, report):
+        self.durations[report.nodeid] += report.duration
         current = self.outcomes.get(report.nodeid)
         if report.failed:
             self.outcomes[report.nodeid] = "failed"
@@ -65,7 +68,9 @@ class Reporter:
     # Preserve pytest's exit status and distinguish failed tests from failed phases.
     def pytest_sessionfinish(self, session, exitstatus):
         counts = Counter(self.outcomes.values())
-        self.storage.write(self.run.event("run_end", exit_code=int(exitstatus),
+        self.storage.write(self.run.event("run_end", timestamp_ms=time_ns() // 1_000_000, exit_code=int(exitstatus),
             collected=session.testscollected, passed=counts["passed"], failed=counts["failed"],
             skipped=counts["skipped"], collection_errors=self.collection_errors,
             failure_events=self.run.failures, groups=self.run.groups))
+
+        self.storage.finish(self.outcomes, self.durations)
