@@ -140,3 +140,13 @@ uv run pytest -n 2 --context-inventory --context-cache-history
 ```
 
 Native typed settings: `context_warnings = true`, `context_cache_history = true`, `context_inventory = true` under `[tool.pytest]` or `[pytest]` in pytest.toml. Named profiles remain supported. Default output remains failure-first. Existing schema 1 fields are retained, with optional new evidence and inventory events. Reports may expose sensitive IDs and values; redaction is best-effort.
+
+## Local validation (Python 3.13)
+
+```sh
+uv sync --python 3.13 --extra test
+uv run --no-sync pytest -x -q -p no:context
+uv run --no-sync python scripts/validate_reporters.py
+```
+
+Or run `task validate` / `just validate`. The full integration suite runs with normal pytest, followed by real native pytest and pytest-context reporter runs over the same synthetic corpus and an installed query CLI check. Intentional test failures are validated against expected exit codes, not ignored. Routine CI uses one Python 3.13 job with sequential fail-fast steps. No matrix or redundant legacy Python jobs. Package metadata retains its existing supported Python range; other versions are no longer routinely validated.

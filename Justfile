@@ -3,11 +3,16 @@ default:
 
 # Sync the development environment
 install:
-    uv sync --extra test
+    uv sync --python 3.13 --extra test
 
 # Run the plugin test suite
 test:
-    uv run --extra test pytest
+    uv run --python 3.13 --extra test pytest -x -q -p no:context
+
+# Run native tests and both reporters in the same synced environment
+validate: install
+    uv run --no-sync pytest -x -q -p no:context
+    uv run --no-sync python scripts/validate_reporters.py
 
 # Run intentionally failing synthetic tests
 demo:

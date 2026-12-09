@@ -11,9 +11,10 @@ permissions:
 
 jobs:
   tests:
-    uses: RuchirChawdhry/ci-workflows/.github/workflows/python-pytest-matrix.yml@a416816959d011d1ba2274dcd93d6402d2197f74
+    uses: RuchirChawdhry/ci-workflows/.github/workflows/python-pytest.yml@f1307e094cffa7b328d39852f24900c30363d6e9
     with:
-      matrix-json: '[{"python":"3.13","pytest":"9"}]'
+      python-version: '3.13'
+      pytest-major: '9'
       use-pytest-group: false
       pytest-spec: '>=9.2,<10'
       overhead-command: python benchmarks/overhead.py --tests 100 --repeats 5
