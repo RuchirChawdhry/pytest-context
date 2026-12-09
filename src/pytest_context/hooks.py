@@ -3,27 +3,36 @@ from collections import Counter, defaultdict
 from time import time_ns
 import pytest
 from .collectors.assertions import AssertionCapture
+from .collectors.calls import CallCapture
 from .collectors.exceptions import exception_record, report_error
 from .collectors.streams import streams
 from .models import Run
-from .processors.fingerprints import fingerprint
+from .processors.fingerprints import fingerprint, source_fingerprint
+from .processors.relevance import hidden_frames
 from .renderers.text import failure_text
 
 
 class Reporter:
     # Keep session state isolated from other pytest invocations.
-    def __init__(self, config, storage):
+    def __init__(self, config, storage, history=None):
         self.config = config
         self.storage = storage
+        self.history = history
+        self.phases = {}
         self.run = Run()
         self.outcomes = {}
         self.durations = defaultdict(float)
         self.collection_errors = 0
+        self.source_groups = defaultdict(int)
+        self.collection_failures_seen = set()
         self.limit = config.getoption("context_max_chars")
         self.assertions = AssertionCapture(self.limit)
+        self.calls = CallCapture(config)
 
     # Record run metadata before collection starts.
     def pytest_sessionstart(self, session):
+        if self.storage is None:
+            return
         self.storage.write(self.run.event("run_start", pytest=pytest.__version__, timestamp_ms=time_ns() // 1_000_000))
 
     # Capture real comparison operands without changing pytest's native explanation.
@@ -33,6 +42,12 @@ class Reporter:
         self.assertions.observe(op, left, right, explanations)
         return explanations
 
+    # Observe returned project calls without replacing pytest's test execution.
+    @pytest.hookimpl(wrapper=True, tryfirst=True)
+    def pytest_runtest_call(self, item):
+        with self.calls.phase(item):
+            return (yield)
+
     # Capture live exception details before frame objects disappear.
     @pytest.hookimpl(wrapper=True, tryfirst=True)
     def pytest_runtest_makereport(self, item, call):
@@ -40,17 +55,26 @@ class Reporter:
         try:
             if report.failed and call.excinfo is not None:
                 exc = call.excinfo.value
-                report.context_error = exception_record(exc, self.config)
+                report.context_error = exception_record(exc, self.config, hidden=hidden_frames(call.excinfo))
                 assertion = self.assertions.consume(exc, report.context_error["message"])
                 if assertion is not None:
                     report.context_error["assertion"] = assertion
+                if report.when == "call":
+                    report.context_error["call_capture"] = self.calls.status
+                    report.context_error["related_calls"] = self.calls.evidence()
         finally:
             self.assertions.clear()
+            if report.when == "call":
+                self.calls.recent.clear()
         return report
 
     # Track test outcomes by node ID, counting teardown failures only once.
     def pytest_runtest_logreport(self, report):
+        if self.storage is None:
+            return
         self.durations[report.nodeid] += report.duration
+        if self.history is not None:
+            self.phases[(report.nodeid, report.when)] = report.outcome
         current = self.outcomes.get(report.nodeid)
         if report.failed:
             self.outcomes[report.nodeid] = "failed"
@@ -60,7 +84,15 @@ class Reporter:
 
     # Report broken imports and other collection failures independently.
     def pytest_collectreport(self, report):
+        if self.storage is None:
+            return
+        if self.history is not None:
+            self.phases[(report.nodeid, "collection")] = report.outcome
         if report.failed:
+            key = (report.nodeid, str(report.longrepr))
+            if key in self.collection_failures_seen:
+                return
+            self.collection_failures_seen.add(key)
             self.collection_errors += 1
             self.failure(report, "collection")
 
@@ -72,10 +104,19 @@ class Reporter:
         self.run.groups[group] = self.run.groups.get(group, 0) + 1
         payload = {"nodeid": report.nodeid, "phase": phase, "fingerprint": group,
                    "first_failure": self.run.failures == 1, "error": error}
+        worker = getattr(report, "worker_id", None)
+        if worker is not None:
+            payload["worker_id"] = worker
+        source_group = source_fingerprint(phase, error)
+        if source_group:
+            payload["source_fingerprint"] = source_group
+            self.source_groups[source_group] += 1
         if not self.config.getoption("context_no_streams"):
             payload["streams"] = streams(report, self.limit)
         event = self.run.event("failure", **payload)
         self.storage.write(event)
+        if self.history is not None:
+            self.history.observe(event)
         if self.config.getoption("context_live"):
             terminal = self.config.pluginmanager.getplugin("terminalreporter")
             if terminal:
@@ -83,10 +124,13 @@ class Reporter:
 
     # Preserve pytest's exit status and distinguish failed tests from failed phases.
     def pytest_sessionfinish(self, session, exitstatus):
+        if self.storage is None:
+            return
         counts = Counter(self.outcomes.values())
+        extra = {"delta": self.history.finish(self.phases, int(exitstatus))} if self.history is not None else {}
         self.storage.write(self.run.event("run_end", timestamp_ms=time_ns() // 1_000_000, exit_code=int(exitstatus),
             collected=session.testscollected, passed=counts["passed"], failed=counts["failed"],
             skipped=counts["skipped"], collection_errors=self.collection_errors,
-            failure_events=self.run.failures, groups=self.run.groups))
+            failure_events=self.run.failures, groups=self.run.groups, source_groups=dict(self.source_groups), **extra))
 
         self.storage.finish(self.outcomes, self.durations)

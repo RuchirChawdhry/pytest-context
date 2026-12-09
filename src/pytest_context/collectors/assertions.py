@@ -1,4 +1,6 @@
 """Capture real operands during pytest assertion rewriting, without reevaluation."""
+import ast
+import linecache
 import math
 import sys
 from itertools import islice
@@ -104,6 +106,23 @@ def assertion_site():
     return None
 
 
+# Rewriting can assign different bytecode locations to the comparison and raise.
+def same_assertion(frame, observed_line, failure_line):
+    if observed_line == failure_line:
+        return True
+    try:
+        tree = ast.parse("".join(linecache.getlines(frame.f_code.co_filename)))
+    except (OSError, SyntaxError, ValueError):
+        return False
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assert):
+            end = node.end_lineno or node.lineno
+            if node.lineno <= failure_line <= end:
+                if observed_line is None or observed_line <= 0 or node.lineno <= observed_line <= end:
+                    return True
+    return False
+
+
 # Snapshot real operands immediately, before mutable application objects change.
 def comparison(op, left, right, explanations, limit):
     result = {"operator": op, "left": operand(left, limit), "right": operand(right, limit)}
@@ -140,7 +159,7 @@ class AssertionCapture:
             while tb is not None and tb.tb_next is not None:
                 tb = tb.tb_next
             matches = [record for frame, line, record in self.pending
-                       if tb is not None and frame is tb.tb_frame and line == tb.tb_lineno
+                       if tb is not None and frame is tb.tb_frame and same_assertion(frame, line, tb.tb_lineno)
                        and (message.startswith("assert ") or "\nassert " in message)]
             result = {"kind": "comparison" if matches else "assertion",
                       "explanation": message}

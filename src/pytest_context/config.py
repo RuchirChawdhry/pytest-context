@@ -15,11 +15,14 @@ def add_options(parser):
     group.addoption("--context-file", default=None, help="Output path, stdout or stderr")
     group.addoption("--context-output", action="append", default=[], metavar="FORMAT=DEST",
                     help="Repeatable output; DEST is path, stdout or stderr")
+    group.addoption("--context-history", metavar="PATH", default=None, help="Compare with and update a failure history file")
     group.addoption("--context-live", action="store_true", help="Show compact failures immediately")
     group.addoption("--context-no-source", action="store_true", help="Exclude function source")
     group.addoption("--context-no-streams", action="store_true", help="Exclude captured output")
+    group.addoption("--context-args", action="store_true", help="Capture bounded function arguments (sensitive)")
     group.addoption("--context-locals", action="store_true", help="Include bounded local scalar values (sensitive)")
-    group.addoption("--context-max-chars", type=int, default=4000, help="Maximum characters per text field")
+    group.addoption("--context-verbosity", choices=("minimal", "standard", "full"), default="standard", help="Diagnostic detail level")
+    group.addoption("--context-max-chars", type=int, default=None, help="Maximum characters per text field")
 
 
 # Normalize aliases and reject overlapping destinations before opening files.
@@ -56,4 +59,19 @@ def outputs(config):
 # Explicit output options also opt into the plugin.
 def enabled(config):
     return any(config.getoption(name) for name in
-               ("context", "context_format", "context_file", "context_output", "context_live"))
+               ("context", "context_format", "context_file", "context_output", "context_live", "context_history"))
+
+
+# Apply presets without overriding explicit per-field exclusions or limits.
+def apply_verbosity(config):
+    level = config.getoption("context_verbosity")
+    if config.getoption("context_max_chars") is None:
+        config.option.context_max_chars = {"minimal": 800, "standard": 4000, "full": 16000}[level]
+    if level == "minimal":
+        config.option.context_no_source = True
+        config.option.context_no_streams = True
+
+
+# Bound frame count separately from per-field character limits.
+def frame_limit(config):
+    return {"minimal": 1, "standard": 8, "full": 24}[config.getoption("context_verbosity")]

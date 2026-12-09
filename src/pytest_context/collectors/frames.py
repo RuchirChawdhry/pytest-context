@@ -1,8 +1,11 @@
 """Extract project traceback frames while the exception is still alive."""
-import inspect
 import linecache
 from pathlib import Path
 from ..processors.budget import clip
+from .source import function_source
+from .arguments import arguments
+from ..config import frame_limit
+from ..processors.relevance import project_frame, select_frames
 
 
 # Use project-relative paths and exclude external paths from normal frames.
@@ -28,27 +31,33 @@ def scalar_locals(frame, limit):
 
 
 # Preserve the actual failing line even when the enclosing function is unavailable.
-def frames(tb, root, config):
+def frames(tb, root, config, hidden=()):
     result = []
     fallback = None
+    terminal = None
     limit = config.getoption("context_max_chars")
     while tb is not None:
         frame = tb.tb_frame
+        if (frame, tb.tb_lineno) in hidden:
+            tb = tb.tb_next
+            continue
         filename = frame.f_code.co_filename
         path = relative(filename, root)
         line = tb.tb_lineno
         entry = {"file": path or Path(filename).name, "line": line,
                  "function": frame.f_code.co_name, "statement": clip(linecache.getline(filename, line).strip(), limit)}
+        entry['scope'] = 'project' if project_frame(path) else 'external'
         fallback = entry
-        if path is not None and not any(p in Path(path).parts for p in (".venv", "venv", "site-packages")):
+        terminal = entry
+        if project_frame(path):
             if not config.getoption("context_no_source") and frame.f_code.co_name != "<module>":
-                try:
-                    source, start = inspect.getsourcelines(frame.f_code)
-                    entry.update(source=clip("".join(source), limit), source_start=start)
-                except (OSError, TypeError):
-                    pass
+                entry.update(function_source(frame.f_code, limit))
+            if config.getoption("context_args"):
+                entry["arguments_at_failure"] = arguments(frame, limit)
             if config.getoption("context_locals"):
                 entry["locals"] = scalar_locals(frame, limit)
             result.append(entry)
         tb = tb.tb_next
-    return result[-8:] or ([fallback] if fallback else [])
+    if terminal is not None and terminal["scope"] == "external":
+        result.append(terminal)
+    return select_frames(result, frame_limit(config)) or ([fallback] if fallback else [])

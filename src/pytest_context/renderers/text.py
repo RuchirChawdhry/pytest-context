@@ -33,15 +33,28 @@ def error_lines(error):
         if frame.get("source"):
             lines.append(f'  Source (line {frame["source_start"]}):')
             lines.extend("    " + line for line in frame["source"].splitlines())
+        for key, value in frame.get("arguments_at_failure", {}).items():
+            lines.append(f'    Argument {key} = {value["repr"]}')
         if frame.get("locals"):
             lines.extend(f"    {key} = {value}" for key, value in frame["locals"].items())
+    for call in error.get("related_calls", []):
+        lines.append(f'  Related call: {call["file"]}:{call["line"]} {call["function"]}')
+        for key, value in call.get("arguments_at_entry", {}).items():
+            lines.append(f'    Entry argument {key} = {value["repr"]}')
+        if call.get("source"):
+            lines.extend("    " + line for line in call["source"].splitlines())
     return lines
 
 
 # Keep captured evidence attached to its failed phase.
 def detail(event):
     lines = [f'{event["nodeid"]} [{event["phase"]}]',
-             f'Fingerprint: {event["fingerprint"]}', *error_lines(event["error"])]
+             f'Fingerprint: {event["fingerprint"]}']
+    if "source_fingerprint" in event:
+        lines.append(f'Source group: {event["source_fingerprint"]}')
+    if "worker_id" in event:
+        lines.append(f'Worker: {event["worker_id"]}')
+    lines.extend(error_lines(event["error"]))
     for stream in event.get("streams", []):
         lines.extend([stream["section"] + ":", stream["text"].rstrip()])
     return "\n".join(lines)
@@ -50,9 +63,13 @@ def detail(event):
 # Successful tests only contribute to the summary.
 def summary(document):
     end = document["events"][-1]
-    return (f'{end["passed"]} passed, {end["failed"]} failed, {end["skipped"]} skipped, '
+    result = (f'{end["passed"]} passed, {end["failed"]} failed, {end["skipped"]} skipped, '
             f'{end["collection_errors"]} collection errors; '
             f'{end["failure_events"]} failure events; exit {end["exit_code"]}')
+    if "delta" in end:
+        delta = end["delta"]
+        result += "\nHistory: " + ", ".join(f"{len(delta[key])} {key}" for key in ("new", "persistent", "resolved", "changed", "not_run"))
+    return result
 
 
 # Provide a complete text report with no native pytest progress noise.

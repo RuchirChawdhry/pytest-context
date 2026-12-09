@@ -1,7 +1,9 @@
 """Pytest entry point."""
 import sys
+from pathlib import Path
+from .processors.delta import History
 import pytest
-from .config import add_options, enabled, outputs
+from .config import add_options, enabled, outputs, apply_verbosity
 from .hooks import Reporter
 from .storage import Storage
 
@@ -16,11 +18,24 @@ def pytest_addoption(parser):
 def pytest_configure(config):
     if not enabled(config):
         return
+    apply_verbosity(config)
     if config.getoption("context_max_chars") < 64:
         raise pytest.UsageError("--context-max-chars must be at least 64")
-    if hasattr(config, "workerinput") or config.getoption("numprocesses", default=None) not in (None, 0, "0"):
-        raise pytest.UsageError("pytest-context 0.1 requires a serial run; use -n0")
+    # Workers enrich native TestReports; pytest/xdist serializes their primitive fields.
+    # Only the controller owns files, run identity, history and sequence numbers.
+    if hasattr(config, "workerinput"):
+        config.pluginmanager.register(Reporter(config, None), "context-reporter")
+        return
     targets = outputs(config)
+    history = None
+    if config.getoption('context_history'):
+        path = (Path(config.invocation_params.dir) / config.getoption('context_history')).resolve()
+        if any(target == path for _, target in targets):
+            raise pytest.UsageError('history and report destinations must differ')
+        try:
+            history = History(path)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+            raise pytest.UsageError(f'invalid context history: {exc}') from exc
     if any(isinstance(target, str) for _, target in targets):
         if config.getoption("context_live"):
             raise pytest.UsageError("--context-live cannot be combined with a stdout/stderr report")
@@ -34,4 +49,4 @@ def pytest_configure(config):
     except OSError as exc:
         raise pytest.UsageError(f"cannot open context report: {exc}") from exc
     config.add_cleanup(storage.close)
-    config.pluginmanager.register(Reporter(config, storage), "context-reporter")
+    config.pluginmanager.register(Reporter(config, storage, history), "context-reporter")
