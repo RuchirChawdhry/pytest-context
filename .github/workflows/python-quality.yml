@@ -8,13 +8,109 @@ permissions:
   contents: read
 
 jobs:
+  autofix:
+    name: Ruff autofix and format
+    if: github.event_name != 'pull_request' && github.ref_type == 'branch'
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: write
+    outputs:
+      commit: ${{ steps.fix.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: latest-known
+          require-checksums: true
+          python-version: '3.13'
+      - run: uv sync --group quality
+      - name: Apply Ruff fixes and formatting
+        id: fix
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "commit=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          # Avoid writing over a newer human or agent commit.
+          remote_sha=$(git ls-remote origin "refs/heads/$GITHUB_REF_NAME" | cut -f1)
+          if [[ "$remote_sha" != "$GITHUB_SHA" ]]; then
+            echo "Branch advanced; newer push will handle autofix."
+            exit 0
+          fi
+          # Fixable violations are committed even when manual lint errors remain.
+          uv run --no-sync ruff check --fix --unsafe-fixes --exit-zero .
+          uv run --no-sync ruff format .
+          git add -u -- '*.py' '*.pyi' '*.ipynb'
+          if git diff --cached --quiet; then
+            echo "No Ruff changes."
+            exit 0
+          fi
+          git diff --cached --check
+          git diff --cached --stat
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "style: apply Ruff lint fixes and formatting"
+          # Regular non-force push rejects any concurrent branch update.
+          git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+      - name: Verify bot-written commit through normal CI
+        if: steps.fix.outputs.changed == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FIXED_SHA: ${{ steps.fix.outputs.commit }}
+        run: |
+          set -euo pipefail
+          remote_sha=$(git ls-remote origin "refs/heads/$GITHUB_REF_NAME" | cut -f1)
+          if [[ "$remote_sha" != "$FIXED_SHA" ]]; then
+            echo "Branch advanced; newer push will run CI."
+            exit 0
+          fi
+          # GITHUB_TOKEN pushes do not trigger push workflows. Explicit dispatch
+          # gives the new commit its own quality and compatibility checks.
+          uv run --no-sync python - <<'PY'
+          import json
+          import os
+          import subprocess
+          import urllib.request
+
+          changed = subprocess.check_output(
+              ["git", "diff", "--name-only", "HEAD^", "HEAD"], text=True
+          ).splitlines()
+          workflows = ["python-quality.yml", "plugin-ci.yml"]
+          if any(p.startswith(("src/pytest_context/", "benchmarks/")) for p in changed):
+              workflows.extend(["reporter-baseline.yml", "terminal-captures.yml"])
+          base = f"{os.environ['GITHUB_API_URL']}/repos/{os.environ['GITHUB_REPOSITORY']}"
+          payload = json.dumps({"ref": os.environ["GITHUB_REF_NAME"]}).encode()
+          for workflow in workflows:
+              request = urllib.request.Request(
+                  f"{base}/actions/workflows/{workflow}/dispatches",
+                  data=payload,
+                  headers={
+                      "Authorization": f"Bearer {os.environ['GH_TOKEN']}",
+                      "Accept": "application/vnd.github+json",
+                      "Content-Type": "application/json",
+                  },
+                  method="POST",
+              )
+              with urllib.request.urlopen(request, timeout=30) as response:
+                  print(f"Dispatched {workflow}: HTTP {response.status}")
+          PY
+
   ruff:
     name: Ruff lint and format
+    needs: autofix
+    if: always() && (needs.autofix.result == 'success' || needs.autofix.result == 'skipped')
     runs-on: ubuntu-slim
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ needs.autofix.outputs.commit || github.sha }}
           persist-credentials: false
       - name: Shared Python quality checks
         uses: RuchirChawdhry/ci-workflows/actions/python-checks@2b6a8add05daa5e6bd1b98a6aca46ee7dc1a7b33
