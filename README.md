@@ -1,5 +1,11 @@
 # pytest-context
 
+<p align="center">
+  <a href="assets/pytest-context.webp">
+    <img src="assets/pytest-context.webp" alt="pytest-context emblem — geometric stained-glass test diagnostics" width="360" />
+  </a>
+</p>
+
 Failure-first, agent-friendly pytest diagnostics. No inference; native serializers for YAML and TOML.
 
 ## Install and run
@@ -37,11 +43,11 @@ Both [Task](https://taskfile.dev/) and [Just](https://just.systems/) provide mat
 
 See the [Wiki development guide](https://github.com/RuchirChawdhry/pytest-context/wiki/UV-Development) for usage examples.
 
-The existing [reporter comparison harness](benchmarks/README.md) includes deliberately failing synthetic cases. Do not fix those failures. See [screenshot conventions](screenshots/baseline/README.md).
+The existing [reporter comparison harness](benchmarks/README.md) includes deliberately failing synthetic cases. Do not fix those failures. See the [terminal screenshot gallery](screenshots/baseline/README.md) for native stdout formats and the separate live/file mode.
 
 ## Report formats and destinations
 
-Seven formats: json, json-ctrf (alias ctrf), yaml (yml), jsonl, toml, text (txt), markdown (md).
+Seven formats: json, json-ctrf (alias ctrf), yaml (yml), jsonl, toml, text (txt), markdown (md). Successful text reports are one concise `PASS` line with counts and elapsed time; failure reports retain the detailed evidence.
 
     uv run pytest --context
     uv run pytest --context-format json

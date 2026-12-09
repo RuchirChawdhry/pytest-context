@@ -1,6 +1,7 @@
 """Exercise all seven formats through each output destination."""
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -46,6 +47,9 @@ def validate(fmt, payload, failures=9):
         reader = {"json": json.loads, "yaml": yaml.safe_load, "toml": tomllib.loads}[fmt]
         events = reader(payload)["events"]
     else:
+        if fmt == "text" and failures == 0:
+            assert re.fullmatch(r"PASS 4/4 tests · [0-9]+\.[0-9]{2}s\n", payload)
+            return
         assert f"{failures} failure events" in payload
         if failures:
             assert "add(2, 3)" in payload

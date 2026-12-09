@@ -19,9 +19,26 @@ REPORTERS = {
     "pytest-reportlog": ("pytest-reportlog", ["--report-log={out}/report.jsonl"]),
     "pytest-receptor": ("pytest-receptor", ["--receptor=llm"]),
     "pytest-agent-digest": ("pytest-agent-digest", ["--agent-digest=term", "--agent-digest=file", "--agent-digest-file={out}/report.md"]),
-    "pytest-context": ("pytest-context", ["-q", "--tb=no", "--context", "--context-live", "--context-file={out}/report.jsonl"]),
+    "pytest-context-live": ("pytest-context", ["-q", "--tb=no", "--context", "--context-live", "--context-file={out}/report.jsonl"]),
     "pytest-instafail": ("pytest-instafail", ["--instafail"]),
 }
+# The default benchmark is the plugin's real JSONL stdout, not native progress.
+# Each format is simultaneously saved verbatim for independent inspection.
+CONTEXT_FORMATS = {
+    "pytest-context": ("jsonl", "jsonl"),
+    "pytest-context-json": ("json", "json"),
+    "pytest-context-ctrf": ("json-ctrf", "ctrf.json"),
+    "pytest-context-yaml": ("yaml", "yaml"),
+    "pytest-context-toml": ("toml", "toml"),
+    "pytest-context-text": ("text", "txt"),
+    "pytest-context-markdown": ("markdown", "md"),
+}
+for name, (fmt, extension) in CONTEXT_FORMATS.items():
+    REPORTERS[name] = ("pytest-context", [
+        "--context", f"--context-output={fmt}=stdout",
+        f"--context-output={fmt}={{out}}/report.{extension}",
+    ])
+
 SCENARIOS = {
     "success": (["success_cases.py"], 0),
     "failure": (["failure_cases.py"], 1),
@@ -140,10 +157,18 @@ def main():
                              and "__pycache__" not in p.parts]
                 required = [flag.split("{out}/", 1)[1] for flag in flags if "{out}/" in flag]
                 missing = [path for path in required if not (out / path).is_file()]
+                # A native stream must be the same report as the independently saved file.
+                matches = None
+                if name in CONTEXT_FORMATS:
+                    extension = CONTEXT_FORMATS[name][1]
+                    report = out / f"report.{extension}"
+                    matches = (report.is_file() and bool(result.stdout)
+                               and result.stdout.replace(b"\r\n", b"\n") == report.read_bytes())
                 row = {"reporter": name, "scenario": scenario, "exit": result.returncode,
-                       "expected_exit": expected, "status": "ok" if result.returncode == expected and not missing else "mismatch",
+                       "expected_exit": expected, "status": "ok" if result.returncode == expected and not missing and matches is not False else "mismatch",
                        "seconds": seconds, "stdout_bytes": len(result.stdout), "stderr_bytes": len(result.stderr),
-                       "artifacts": artifacts, "missing_artifacts": missing, "command": command}
+                       "artifacts": artifacts, "missing_artifacts": missing, "stdout_matches_report": matches,
+                       "command": command, "cwd": str(suite)}
             except (OSError, subprocess.TimeoutExpired) as exc:
                 row = {"reporter": name, "scenario": scenario, "status": "error", "error": str(exc)}
             (out / "run.json").write_text(json.dumps(row, indent=2), encoding="utf-8")

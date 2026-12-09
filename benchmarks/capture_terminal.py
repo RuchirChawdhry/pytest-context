@@ -15,13 +15,36 @@ COLS = 120
 MAX_ROWS = 100
 
 
+# Measure wrapped terminal rows at the fixed capture width.
 def visual_rows(line):
     return max(1, math.ceil(len(ANSI.sub("", line).expandtabs(8)) / COLS))
 
 
+# Split oversized logical lines at visual wrap boundaries, never inside ANSI CSI.
+# Raw output stays untouched; the inserted boundaries only affect terminal replay.
+def split_long_line(line):
+    capacity = (MAX_ROWS - 4) * COLS
+    pieces, current, width = [], [], 0
+    for part in re.split(r"(\x1b\[[0-?]*[ -/]*[@-~])", line):
+        if ANSI.fullmatch(part):
+            current.append(part)
+            continue
+        for char in part:
+            size = 8 - width % 8 if char == "\t" else 1
+            if width + size > capacity:
+                pieces.append("".join(current))
+                current, width = [], 0
+            current.append(char)
+            width += size
+    if current or not pieces:
+        pieces.append("".join(current))
+    return pieces
+
+
+# Preserve all visual rows, including a single JSONL record longer than a page.
 def paginate(lines):
     pages, page, rows = [], [], 0
-    for line in lines:
+    for line in (piece for original in lines for piece in split_long_line(original)):
         n = visual_rows(line)
         if page and rows + n > MAX_ROWS - 4:
             pages.append(page)
@@ -33,6 +56,7 @@ def paginate(lines):
     return pages
 
 
+# Replay an unchanged page in an actual X11 terminal and capture its window.
 def capture(text, target, rows, title):
     with tempfile.TemporaryDirectory() as temp:
         transcript = Path(temp) / "transcript.txt"
@@ -58,6 +82,21 @@ def capture(text, target, rows, title):
             terminal.wait(timeout=10)
 
 
+# Display a portable equivalent invocation; exact argv and cwd live in run.json.
+def display_command(record, source):
+    command = record["command"]
+    cwd = Path(record.get("cwd", source / "suite"))
+    args = ["python", *command[1:]]
+    for i, arg in enumerate(args):
+        prefix, sep, tail = arg.rpartition("=")
+        candidate = tail if sep else arg
+        if Path(candidate).is_absolute():
+            relative = os.path.relpath(candidate, cwd)
+            args[i] = prefix + sep + relative if sep else relative
+    return shlex.join(args)
+
+
+# Capture success and failure independently; missing cases are not successful runs.
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--results", type=Path, required=True)
@@ -74,9 +113,9 @@ def main():
         target.mkdir(parents=True, exist_ok=True)
         stdout = (source / "stdout.txt").read_bytes().decode("utf-8", errors="replace")
         stderr = (source / "stderr.txt").read_bytes().decode("utf-8", errors="replace")
-        # Display the exact argv from the run, then its unedited output.
+        # Shorten paths only in the displayed invocation, never in report output.
         # Separate stdout/stderr streams cannot reconstruct their interleaving.
-        command = shlex.join(record["command"])
+        command = display_command(record, source)
         lines = ("$ " + command + "\n" + stdout
                  + ("\n[stderr]\n" + stderr if stderr else "")
                  + f"\n[exit {record['exit']}]\n").splitlines()
