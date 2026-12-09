@@ -2,6 +2,7 @@
 from collections import Counter, defaultdict
 from time import time_ns
 import pytest
+from .collectors.assertions import AssertionCapture
 from .collectors.exceptions import exception_record, report_error
 from .collectors.streams import streams
 from .models import Run
@@ -19,17 +20,32 @@ class Reporter:
         self.durations = defaultdict(float)
         self.collection_errors = 0
         self.limit = config.getoption("context_max_chars")
+        self.assertions = AssertionCapture(self.limit)
 
     # Record run metadata before collection starts.
     def pytest_sessionstart(self, session):
         self.storage.write(self.run.event("run_start", pytest=pytest.__version__, timestamp_ms=time_ns() // 1_000_000))
 
+    # Capture real comparison operands without changing pytest's native explanation.
+    @pytest.hookimpl(wrapper=True, tryfirst=True)
+    def pytest_assertrepr_compare(self, op, left, right):
+        explanations = yield
+        self.assertions.observe(op, left, right, explanations)
+        return explanations
+
     # Capture live exception details before frame objects disappear.
     @pytest.hookimpl(wrapper=True, tryfirst=True)
     def pytest_runtest_makereport(self, item, call):
         report = yield
-        if report.failed and call.excinfo is not None:
-            report.context_error = exception_record(call.excinfo.value, self.config)
+        try:
+            if report.failed and call.excinfo is not None:
+                exc = call.excinfo.value
+                report.context_error = exception_record(exc, self.config)
+                assertion = self.assertions.consume(exc, report.context_error["message"])
+                if assertion is not None:
+                    report.context_error["assertion"] = assertion
+        finally:
+            self.assertions.clear()
         return report
 
     # Track test outcomes by node ID, counting teardown failures only once.

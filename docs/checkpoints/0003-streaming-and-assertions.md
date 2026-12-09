@@ -1,0 +1,3 @@
+# Checkpoint 0003 — R04 and R05
+
+R04: the core JSONL writer already flushes each event; added a focused subprocess check for file/stdout/stderr before session end. R05: implemented actual operands and operators, bounded representations, common dictionary/index differences, pytest explanation and fallback; all renderers share the assertion evidence. Validation commands: python -m pytest tests/test_streaming.py tests/test_assertions.py -q; python -m pytest. New CI results are pending at implementation time. R01–R03 deferred by user direction. Previous packaging/format CI and baseline succeeded on ubuntu-slim.
