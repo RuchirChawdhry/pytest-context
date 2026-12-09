@@ -1,13 +1,25 @@
 """Capture exception evidence without reparsing terminal tracebacks."""
 
+from itertools import islice
+
+import pytest
+
+try:
+    from builtins import BaseExceptionGroup
+except ImportError:
+    from exceptiongroup import BaseExceptionGroup
+
 from ..processors.budget import clip
+from ..processors.relevance import hidden_frames
 from .frames import frames
 
 
 # Preserve exception causes and contexts with cycle and depth limits.
-def exception_record(exc, config, seen=None, hidden=()):
+def exception_record(exc, config, seen=None, hidden=(), depth=0):
     seen = set() if seen is None else seen
     seen.add(id(exc))
+    if depth and exc.__traceback__ is not None:
+        hidden = hidden_frames(pytest.ExceptionInfo.from_exception(exc))
     limit = config.getoption("context_max_chars")
     try:
         message = clip(str(exc), limit)
@@ -18,10 +30,33 @@ def exception_record(exc, config, seen=None, hidden=()):
         "message": message,
         "frames": frames(exc.__traceback__, config.rootpath.resolve(), config, hidden),
     }
+    notes = getattr(exc, "__notes__", ())
+    if isinstance(notes, (list, tuple)):
+        record["notes"] = [
+            clip(note, limit) for note in islice(notes, 8) if type(note) is str
+        ]
+        if not record["notes"]:
+            record.pop("notes")
+    if isinstance(exc, BaseExceptionGroup):
+        children = []
+        for child in exc.exceptions[:8]:
+            if depth >= 3 or len(seen) >= 24:
+                break
+            if id(child) not in seen:
+                children.append(exception_record(child, config, seen, depth=depth + 1))
+        record["exceptions"] = children
+        record["exception_count"] = len(exc.exceptions)
+        if len(children) < len(exc.exceptions):
+            record["exceptions_omitted"] = len(exc.exceptions) - len(children)
     previous = exc.__cause__ or (None if exc.__suppress_context__ else exc.__context__)
-    if previous is not None and id(previous) not in seen and len(seen) < 4:
+    if (
+        previous is not None
+        and id(previous) not in seen
+        and depth < 3
+        and len(seen) < 24
+    ):
         record["cause" if exc.__cause__ is not None else "context"] = exception_record(
-            previous, config, seen
+            previous, config, seen, depth=depth + 1
         )
     return record
 
@@ -50,3 +85,8 @@ def report_error(report, limit):
             }
         )
     return {"type": kind, "message": clip(message, limit), "frames": locations}
+
+
+# Accept pytest's live ExceptionInfo and its own traceback-hiding semantics.
+def from_exception_info(excinfo, config):
+    return exception_record(excinfo.value, config, hidden=hidden_frames(excinfo))

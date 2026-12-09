@@ -8,15 +8,17 @@ import pytest
 
 from .config import add_options, apply_fields, apply_verbosity, enabled, outputs
 from .hooks import Reporter
-from .processors.delta import History
+from .processors.delta import CacheHistory, History
 from .processors.redaction import Redactor
-from .profiles import apply_profiles
+from .profiles import apply_profiles, register_ini
+from .state import REDACTOR, REPORTER
 from .storage import Storage
 
 
 # Expose the opt-in flags through pytest's normal CLI.
 def pytest_addoption(parser):
     add_options(parser)
+    register_ini(parser)
 
 
 # Configure after pytest's terminal reporter registers so stream reports stay clean.
@@ -27,7 +29,7 @@ def pytest_configure(config):
         return
     apply_verbosity(config)
     apply_fields(config)
-    config._context_redactor = None
+    config.stash[REDACTOR] = None
     fields = config.getoption("context_redact_fields")
     patterns = config.getoption("context_redact_pattern") or []
     if config.getoption("context_redact") or fields is not None or patterns:
@@ -37,7 +39,7 @@ def pytest_configure(config):
         if names is not None and not all(names):
             raise pytest.UsageError("redaction field names must not be empty")
         try:
-            config._context_redactor = Redactor(names, patterns)
+            config.stash[REDACTOR] = Redactor(names, patterns)
         except re.error as exc:
             raise pytest.UsageError(
                 f"invalid context redaction pattern: {exc}"
@@ -50,10 +52,25 @@ def pytest_configure(config):
     # Workers enrich native TestReports; pytest/xdist serializes their primitive fields.
     # Only the controller owns files, run identity, history and sequence numbers.
     if hasattr(config, "workerinput"):
-        config.pluginmanager.register(Reporter(config, None), "context-reporter")
+        config.stash[REPORTER] = Reporter(config, None)
+        config.pluginmanager.register(config.stash[REPORTER], "context-reporter")
         return
     targets = outputs(config)
     history = None
+    if config.getoption("context_cache_history"):
+        if config.getoption("context_history"):
+            raise pytest.UsageError(
+                "choose either --context-history or --context-cache-history"
+            )
+        cache = getattr(config, "cache", None)
+        if cache is None:
+            raise pytest.UsageError(
+                "--context-cache-history requires pytest cacheprovider"
+            )
+        try:
+            history = CacheHistory(cache)
+        except (ValueError, KeyError, TypeError, AttributeError) as exc:
+            raise pytest.UsageError(f"invalid context cache history: {exc}") from exc
     if config.getoption("context_history"):
         path = (
             Path(config.invocation_params.dir) / config.getoption("context_history")
@@ -79,6 +96,5 @@ def pytest_configure(config):
     except OSError as exc:
         raise pytest.UsageError(f"cannot open context report: {exc}") from exc
     config.add_cleanup(storage.close)
-    config.pluginmanager.register(
-        Reporter(config, storage, history), "context-reporter"
-    )
+    config.stash[REPORTER] = Reporter(config, storage, history)
+    config.pluginmanager.register(config.stash[REPORTER], "context-reporter")

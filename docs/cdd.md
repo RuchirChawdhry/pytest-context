@@ -22,4 +22,4 @@ The commit is the unit of work, review, and verification. Do not batch unrelated
 
 ## Commit plan
 
-See the plans for [pytest 9 only](cdd/0004-pytest9-only.md), [report controls](cdd/0003-report-controls.md), [compatibility and overhead](cdd/0003-compatibility-overhead.md), [uv-native CI](cdd/0003-uv-ci.md), [stdout defaults](cdd/0002-stdout-default.md) and [initial reporting](cdd/0001-reporting.md). New plans must be recorded before their implementation commits. A plan entry is not complete until its checks actually pass.
+See the plans for [v0.3 native intelligence](cdd/0007-v03-native-intelligence.md), [pytest 9 only](cdd/0004-pytest9-only.md), [report controls](cdd/0003-report-controls.md), [compatibility and overhead](cdd/0003-compatibility-overhead.md), [uv-native CI](cdd/0003-uv-ci.md), [stdout defaults](cdd/0002-stdout-default.md) and [initial reporting](cdd/0001-reporting.md). New plans must be recorded before their implementation commits. A plan entry is not complete until its checks actually pass.

@@ -55,6 +55,8 @@ def bound_event(event, maximum):
         remove(event, key)
         if fits():
             return event
+    remove(error, "fixtures")
+    remove(error, "parameters")
     remove(error, "related_calls")
     remove(error, "call_capture")
     if fits():
@@ -68,7 +70,7 @@ def bound_event(event, maximum):
                 remove(frame, key)
         if fits():
             return event
-    for key in ("cause", "context"):
+    for key in ("cause", "context", "notes", "exceptions"):
         remove(error, key)
         if fits():
             return event
