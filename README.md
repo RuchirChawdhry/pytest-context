@@ -30,6 +30,10 @@ uv run pytest
 uv run python benchmarks/run.py
 ```
 
+Both [Task](https://taskfile.dev/) and [Just](https://just.systems/) provide matching `install`, `test`, `demo` and `benchmark` commands. Run `task --list` or `just --list` to see them. The demo intentionally fails.
+
+See the [Wiki development guide](https://github.com/RuchirChawdhry/pytest-context/wiki/UV-Development) for usage examples.
+
 The existing [reporter comparison harness](benchmarks/README.md) includes deliberately failing synthetic cases. Do not fix those failures. See [screenshot conventions](screenshots/baseline/README.md).
 
 ## Report formats and destinations

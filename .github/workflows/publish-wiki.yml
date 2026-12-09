@@ -1,0 +1,80 @@
+name: Publish wiki
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'wiki/**'
+      - 'scripts/*wiki_uv.py'
+      - '.github/workflows/publish-wiki.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-wiki
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Validate command migration
+        run: python scripts/test_migrate_wiki_uv.py
+      - name: Publish Wiki
+        shell: bash
+        env:
+          WIKI_TOKEN: ${{ secrets.WIKI_TOKEN || github.token }}
+          GIT_TERMINAL_PROMPT: '0'
+        run: |
+          set -euo pipefail
+          auth=$(printf 'x-access-token:%s' "$WIKI_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0=http."${GITHUB_SERVER_URL}/".extraheader
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth"
+          unset auth WIKI_TOKEN
+          destination="$RUNNER_TEMP/published-wiki"
+          if ! git clone "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.wiki.git" "$destination"; then
+            echo "::error::Initialize the native Wiki with a Home page and verify Wiki access."
+            exit 1
+          fi
+          python scripts/migrate_wiki_uv.py "$destination"
+          shopt -s nullglob
+          for page in wiki/*.md; do
+            [[ ! -L "$page" && -f "$page" ]]
+            cp --remove-destination -T -- "$page" "$destination/${page##*/}"
+          done
+          home="$destination/Home.md"
+          if [[ -L "$home" ]]; then
+            echo "::error::Wiki Home must not be a symlink."
+            exit 1
+          fi
+          if [[ ! -f "$home" ]]; then
+            printf '# pytest-context\n' > "$home"
+          fi
+          if ! grep -Fq 'UV-Development' "$home"; then
+            printf '\n## Development\n\n- [Development with uv](UV-Development)\n' >> "$home"
+          fi
+          git -C "$destination" add -- '*.md'
+          if git -C "$destination" diff --cached --quiet; then
+            echo "Wiki already up to date." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git -C "$destination" -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m "docs: sync uv documentation from ${GITHUB_SHA:0:7}"
+          if ! git -C "$destination" push; then
+            echo "::error::Wiki push failed. Verify wiki write access or configure WIKI_TOKEN."
+            exit 1
+          fi
+          echo "Published Wiki from ${GITHUB_SHA}." >> "$GITHUB_STEP_SUMMARY"
