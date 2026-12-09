@@ -10,18 +10,19 @@ ALIASES = {"ctrf": "json-ctrf", "yml": "yaml", "txt": "text", "md": "markdown"}
 # Preserve existing flags and expose repeatable format/destination pairs.
 def add_options(parser):
     group = parser.getgroup("context")
-    group.addoption("--context", action="store_true", help="Stream agent failure context as JSONL to stdout")
+    group.addoption("--context", action="store_true", default=None, help="Stream agent failure context as JSONL to stdout")
     group.addoption("--context-format", default=None, help="Report format: " + ", ".join(FORMATS))
     group.addoption("--context-file", default=None, help="Output path, stdout (default), - or stderr")
-    group.addoption("--context-output", action="append", default=[], metavar="FORMAT=DEST",
+    group.addoption("--context-output", action="append", default=None, metavar="FORMAT=DEST",
                     help="Repeatable output; DEST is path, stdout, - or stderr")
     group.addoption("--context-history", metavar="PATH", default=None, help="Compare with and update a failure history file")
-    group.addoption("--context-live", action="store_true", help="Show compact failures immediately")
-    group.addoption("--context-no-source", action="store_true", help="Exclude function source")
-    group.addoption("--context-no-streams", action="store_true", help="Exclude captured output")
-    group.addoption("--context-args", action="store_true", help="Capture bounded function arguments (sensitive)")
-    group.addoption("--context-locals", action="store_true", help="Include bounded local scalar values (sensitive)")
-    group.addoption("--context-verbosity", choices=("minimal", "standard", "full"), default="standard", help="Diagnostic detail level")
+    group.addoption("--context-live", action="store_true", default=None, help="Show compact failures immediately")
+    group.addoption("--context-no-source", action="store_true", default=None, help="Exclude function source")
+    group.addoption("--context-no-streams", action="store_true", default=None, help="Exclude captured output")
+    group.addoption("--context-args", action="store_true", default=None, help="Capture bounded function arguments (sensitive)")
+    group.addoption("--context-locals", action="store_true", default=None, help="Include bounded local scalar values (sensitive)")
+    group.addoption("--context-verbosity", choices=("minimal", "standard", "full"), default=None, help="Diagnostic detail level")
+    group.addoption("--context-profile", default=None, help="Named report profile from pyproject.toml")
     group.addoption("--context-include", default=None, help="Comma-separated diagnostic fields to include")
     group.addoption("--context-exclude", default=None, help="Comma-separated diagnostic fields to exclude")
     group.addoption("--context-max-chars", type=int, default=None, help="Maximum characters per text field")

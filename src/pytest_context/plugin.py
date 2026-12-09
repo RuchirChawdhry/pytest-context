@@ -4,6 +4,7 @@ from pathlib import Path
 from .processors.delta import History
 import pytest
 from .config import add_options, enabled, outputs, apply_verbosity, apply_fields
+from .profiles import apply_profiles
 from .hooks import Reporter
 from .storage import Storage
 
@@ -16,6 +17,7 @@ def pytest_addoption(parser):
 # Configure after pytest's terminal reporter registers so stream reports stay clean.
 @pytest.hookimpl(trylast=True)
 def pytest_configure(config):
+    apply_profiles(config)
     if not enabled(config):
         return
     apply_verbosity(config)
