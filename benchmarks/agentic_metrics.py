@@ -272,7 +272,9 @@ def measure(path, mode, count, failures, env, encoding, capture=None):
             raise ValueError(f"unexpected stderr in {mode}: {stderr[-2000:]!r}")
         row.update(analyze(lines, failures, count, encoding))
         first = row["time_to_first_actionable_ms"]
-        row["first_actionable_before_exit_ms"] = elapsed / 1e6 - first if first is not None else None
+        row["first_actionable_before_exit_ms"] = (
+            elapsed / 1e6 - first if first is not None else None
+        )
     return row
 
 
@@ -394,8 +396,14 @@ def main():
                 order = list(modes)
                 rng.shuffle(order)
                 for mode in order:
-                    capture = args.out / "raw" / scenario / mode / str(repeat) if args.capture_raw else None
-                    row = measure(path, mode, args.tests, failures, env, encoding, capture)
+                    capture = (
+                        args.out / "raw" / scenario / mode / str(repeat)
+                        if args.capture_raw
+                        else None
+                    )
+                    row = measure(
+                        path, mode, args.tests, failures, env, encoding, capture
+                    )
                     samples.append(
                         dict(row, scenario=scenario, mode=mode, repeat=repeat)
                     )

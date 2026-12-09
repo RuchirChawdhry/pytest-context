@@ -214,13 +214,15 @@ def prepare(output, modes, case_names, repeats, encoding=None):
                 (workspace / name).write_bytes(raw)
                 prompt = (
                     "Repair the production code so all tests pass. Do not edit tests.\n\n"
-                    + case["description"] + "\n\n"
+                    + case["description"]
+                    + "\n\n"
                     + "Submit one final code change. No evaluator feedback is available.\n"
                 )
                 (workspace / "TASK.md").write_text(prompt, encoding="utf-8")
                 diagnostics = raw.decode("utf-8")
                 (output / "inputs" / (trial_id + ".json")).write_text(
-                    json.dumps({"prompt": prompt, "diagnostics": diagnostics}, indent=2) + "\n",
+                    json.dumps({"prompt": prompt, "diagnostics": diagnostics}, indent=2)
+                    + "\n",
                     encoding="utf-8",
                 )
                 trials.append(
@@ -232,11 +234,24 @@ def prepare(output, modes, case_names, repeats, encoding=None):
                         "case_sha256": case_digest(case),
                         "diagnostics_sha256": hashlib.sha256(raw).hexdigest(),
                         "diagnostics_bytes": len(raw),
-                        "diagnostics_tokens": len(encoding.encode(diagnostics, disallowed_special=())) if encoding else None,
+                        "diagnostics_tokens": len(
+                            encoding.encode(diagnostics, disallowed_special=())
+                        )
+                        if encoding
+                        else None,
                     }
                 )
     (output / "plan.json").write_text(
-        json.dumps({"schema": 1, "tokenizer": encoding.name if encoding else None, "trials": trials}, indent=2) + "\n", encoding="utf-8"
+        json.dumps(
+            {
+                "schema": 1,
+                "tokenizer": encoding.name if encoding else None,
+                "trials": trials,
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
     )
     (output / "traces").mkdir()
     return trials
@@ -305,7 +320,12 @@ def check_trial(trial):
 # Execute only trusted local candidates against reconstructed public and held-out tests.
 def verify_candidate(workspace, case):
     public = workspace / "test_public.py"
-    if workspace.is_symlink() or public.is_symlink() or not public.is_file() or public.read_bytes() != case["public"].encode():
+    if (
+        workspace.is_symlink()
+        or public.is_symlink()
+        or not public.is_file()
+        or public.read_bytes() != case["public"].encode()
+    ):
         return {"repair_success": False, "validation": "modified_public_test"}
     with tempfile.TemporaryDirectory(prefix="context-repair-eval-") as folder:
         target = Path(folder)
@@ -397,7 +417,10 @@ def summarize(rows):
                     "planned_for_mode": len(planned),
                     "scored_for_mode": len(completed),
                     "attempts": len(group),
-                    "case_coverage": {case: sum(row["case"] == case for row in group) for case in sorted({row["case"] for row in group})},
+                    "case_coverage": {
+                        case: sum(row["case"] == case for row in group)
+                        for case in sorted({row["case"] for row in group})
+                    },
                     "missing_for_mode": sum(
                         row.get("validation") == "missing_trace" for row in planned
                     ),
@@ -432,7 +455,9 @@ def summarize(rows):
 # Score a single finalized attempt per trial without providing iterative oracle feedback.
 def evaluate(output):
     if (output / "repair-results.json").exists():
-        raise ValueError("trial results already finalized; prepare a new trial plan for another evaluation")
+        raise ValueError(
+            "trial results already finalized; prepare a new trial plan for another evaluation"
+        )
     plan = json.loads((output / "plan.json").read_text(encoding="utf-8"))
     if plan.get("schema") != 1 or not isinstance(plan.get("trials"), list):
         raise ValueError("invalid trial plan")
@@ -445,7 +470,11 @@ def evaluate(output):
         seen.add(trial_id)
         row = dict(trial)
         try:
-            trace = read_trace(output / "traces" / (trial_id + ".jsonl"), trial_id, trial["diagnostics_sha256"])
+            trace = read_trace(
+                output / "traces" / (trial_id + ".jsonl"),
+                trial_id,
+                trial["diagnostics_sha256"],
+            )
         except (ValueError, OSError, TypeError) as exc:
             row.update(
                 repair_success=None, validation="invalid_trace", trace_error=str(exc)
