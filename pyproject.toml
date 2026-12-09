@@ -28,6 +28,7 @@ where = ["src"]
 testpaths = ["tests"]
 
 [dependency-groups]
+quality = ["ruff>=0.12,<1"]
 pytest-8 = ["pytest>=8,<9"]
 pytest-9 = ["pytest>=9,<10; python_version >= '3.11'"]
 
