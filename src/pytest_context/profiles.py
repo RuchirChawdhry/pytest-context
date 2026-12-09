@@ -15,6 +15,7 @@ OPTIONS = {
     "destination": ("context_file", str),
     "output": ("context_output", list),
     "history": ("context_history", str),
+    "cache-history": ("context_cache_history", bool),
     "warnings": ("context_warnings", bool),
     "live": ("context_live", bool),
     "no-source": ("context_no_source", bool),

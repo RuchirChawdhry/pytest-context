@@ -8,7 +8,7 @@ import pytest
 
 from .config import add_options, apply_fields, apply_verbosity, enabled, outputs
 from .hooks import Reporter
-from .processors.delta import History
+from .processors.delta import CacheHistory, History
 from .processors.redaction import Redactor
 from .profiles import apply_profiles, register_ini
 from .state import REDACTOR, REPORTER
@@ -57,6 +57,16 @@ def pytest_configure(config):
         return
     targets = outputs(config)
     history = None
+    if config.getoption("context_cache_history"):
+        if config.getoption("context_history"):
+            raise pytest.UsageError("choose either --context-history or --context-cache-history")
+        cache = getattr(config, "cache", None)
+        if cache is None:
+            raise pytest.UsageError("--context-cache-history requires pytest cacheprovider")
+        try:
+            history = CacheHistory(cache)
+        except (ValueError, KeyError, TypeError, AttributeError) as exc:
+            raise pytest.UsageError(f"invalid context cache history: {exc}") from exc
     if config.getoption("context_history"):
         path = (
             Path(config.invocation_params.dir) / config.getoption("context_history")
