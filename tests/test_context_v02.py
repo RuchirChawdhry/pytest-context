@@ -35,6 +35,7 @@ def run_suite(path, *flags, fixed=False):
         cwd=path,
         env=env,
         capture_output=True,
+        check=False,
         text=True,
         timeout=45,
     )

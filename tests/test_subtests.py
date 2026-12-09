@@ -51,6 +51,7 @@ def test_native_subtests(tmp_path, parallel):
         cwd=tmp_path,
         env=env,
         capture_output=True,
+        check=False,
         text=True,
         timeout=60,
     )

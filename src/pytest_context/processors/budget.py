@@ -55,6 +55,14 @@ def bound_event(event, maximum):
         remove(event, key)
         if fits():
             return event
+    for key in ("revision", "latency", "rerun"):
+        remove(event, key)
+        if fits():
+            return event
+    for key in ("dependencies", "mock", "attribution"):
+        remove(error, key)
+        if fits():
+            return event
     remove(error, "fixtures")
     remove(error, "parameters")
     remove(error, "related_calls")

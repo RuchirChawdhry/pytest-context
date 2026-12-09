@@ -22,6 +22,12 @@ OPTIONS = {
     "no-source": ("context_no_source", bool),
     "no-streams": ("context_no_streams", bool),
     "arguments": ("context_args", bool),
+    "returns": ("context_returns", bool),
+    "mocks": ("context_mocks", bool),
+    "dependencies": ("context_dependencies", bool),
+    "compact": ("context_compact", bool),
+    "metrics": ("context_metrics", bool),
+    "revision": ("context_revision", bool),
     "locals": ("context_locals", bool),
     "verbosity": ("context_verbosity", str),
     "max-chars": ("context_max_chars", int),
@@ -61,7 +67,7 @@ def native_defaults(config):
 # Validate report-specific settings; do not reinterpret pytest's addopts.
 def validate(values):
     if not isinstance(values, dict):
-        raise ValueError("profile must be a table")
+        raise ValueError("profile must be a table")  # noqa: TRY004 - preserve configuration error contract
     result = {}
     for key, value in values.items():
         if key not in OPTIONS:
@@ -89,10 +95,10 @@ def apply_profiles(config):
         data = tomllib.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
         table = data.get("tool", {}).get("pytest-context", {})
         if not isinstance(table, dict):
-            raise ValueError("tool.pytest-context must be a table")
+            raise ValueError("tool.pytest-context must be a table")  # noqa: TRY004 - preserve configuration error contract
         profiles = table.get("profiles", {})
         if not isinstance(profiles, dict):
-            raise ValueError("profiles must be a table")
+            raise ValueError("profiles must be a table")  # noqa: TRY004 - preserve configuration error contract
         settings = validate({k: v for k, v in table.items() if k != "profiles"})
         native = validate(native_defaults(config))
         if native.get("context_output"):

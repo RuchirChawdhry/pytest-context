@@ -32,6 +32,7 @@ def query(command, *args, data=""):
         input=data,
         text=True,
         capture_output=True,
+        check=False,
         env=env,
         timeout=15,
     )

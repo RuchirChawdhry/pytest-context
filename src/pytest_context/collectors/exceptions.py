@@ -23,7 +23,7 @@ def exception_record(exc, config, seen=None, hidden=(), depth=0):
     limit = config.getoption("context_max_chars")
     try:
         message = clip(str(exc), limit)
-    except Exception:
+    except Exception:  # noqa: BLE001 - user-defined exception formatting can fail
         message = "[exception message unavailable]"
     record = {
         "type": type(exc).__name__,

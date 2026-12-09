@@ -19,6 +19,13 @@ FIELDS = frozenset(
         "chains",
         "parameters",
         "fixtures",
+        "returns",
+        "mocks",
+        "dependencies",
+        "attribution",
+        "rerun",
+        "revision",
+        "latency",
     )
 )
 ALIASES = {"log": "logging", "frames": "traceback"}
@@ -29,7 +36,7 @@ def parse_fields(value):
     if value is None:
         return None
     if not isinstance(value, str):
-        raise ValueError("diagnostic fields must be comma-separated")
+        raise ValueError("diagnostic fields must be comma-separated")  # noqa: TRY004 - preserve configuration error contract
     result = {ALIASES.get(s.strip(), s.strip()) for s in value.split(",")}
     unknown = result - FIELDS
     if unknown:
@@ -60,7 +67,9 @@ def project(event, include=None, exclude=None):
 
     if event.get("event") != "failure" or (include is None and not excluded):
         return event
-    result = deepcopy(event)
+    from .compact import restore_sources
+
+    result = deepcopy(restore_sources(event))
 
     def prune(error):
         # Keep at least the last known frame even if traceback was excluded.
@@ -72,10 +81,20 @@ def project(event, include=None, exclude=None):
                 ("source", ("source", "source_start", "statement")),
                 ("arguments", ("arguments_at_entry", "arguments_at_failure")),
                 ("locals", ("locals",)),
+                ("returns", ("returned", "return_status")),
             ):
                 if not keep(name):
                     for key in keys:
                         frame.pop(key, None)
+        for name, key in (
+            ("mocks", "mock"),
+            ("dependencies", "dependencies"),
+            ("attribution", "attribution"),
+        ):
+            if not keep(name):
+                error.pop(key, None)
+        if not keep("source") and "assertion" in error:
+            error["assertion"].pop("expression", None)
         if not keep("fixtures"):
             error.pop("fixtures", None)
         if not keep("parameters"):
@@ -96,6 +115,9 @@ def project(event, include=None, exclude=None):
                 prune(error[relation])
 
     prune(result["error"])
+    for key in ("rerun", "revision", "latency"):
+        if not keep(key):
+            result.pop(key, None)
     if "streams" in result:
 
         def stream_kind(section):
