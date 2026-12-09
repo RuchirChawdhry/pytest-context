@@ -18,6 +18,7 @@ def add_options(parser):
     group.addoption("--context-live", action="store_true", help="Show compact failures immediately")
     group.addoption("--context-no-source", action="store_true", help="Exclude function source")
     group.addoption("--context-no-streams", action="store_true", help="Exclude captured output")
+    group.addoption("--context-args", action="store_true", help="Capture bounded function arguments (sensitive)")
     group.addoption("--context-locals", action="store_true", help="Include bounded local scalar values (sensitive)")
     group.addoption("--context-max-chars", type=int, default=4000, help="Maximum characters per text field")
 

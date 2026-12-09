@@ -5,6 +5,7 @@ from pathlib import Path
 import sys
 
 from .frames import relative
+from .arguments import arguments
 from .source import function_source
 
 
@@ -42,14 +43,15 @@ class CallCapture:
             return
         if any(part in ("tests", "test") for part in Path(path).parts) or Path(path).name.startswith("test_") or Path(path).stem.endswith("_test"):
             return
-        self.recent.append((code, path))
+        snapshot = arguments(frame, self.limit) if self.config.getoption("context_args") else {}
+        self.recent.append((code, path, snapshot))
 
     # Never replace a debugger/profiler already active in this thread.
     @contextmanager
     def phase(self, item):
         self.recent.clear()
         self.test_path = relative(str(item.path), self.root)
-        if self.config.getoption("context_no_source"):
+        if self.config.getoption("context_no_source") and not self.config.getoption("context_args"):
             self.status = "disabled"
             yield
             return
@@ -70,12 +72,16 @@ class CallCapture:
     def evidence(self):
         result = []
         seen = set()
-        for code, path in reversed(self.recent):
+        for code, path, snapshot in reversed(self.recent):
             if code in seen:
                 continue
             seen.add(code)
-            result.append({"file": path, "function": code.co_name, "line": code.co_firstlineno,
-                           **function_source(code, self.limit)})
+            record = {"file": path, "function": code.co_name, "line": code.co_firstlineno}
+            if not self.config.getoption("context_no_source"):
+                record.update(function_source(code, self.limit))
+            if self.config.getoption("context_args"):
+                record["arguments_at_entry"] = snapshot
+            result.append(record)
             if len(result) == 8:
                 break
         return list(reversed(result))

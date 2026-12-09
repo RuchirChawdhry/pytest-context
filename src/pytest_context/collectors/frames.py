@@ -3,6 +3,7 @@ import linecache
 from pathlib import Path
 from ..processors.budget import clip
 from .source import function_source
+from .arguments import arguments
 
 
 # Use project-relative paths and exclude external paths from normal frames.
@@ -43,6 +44,8 @@ def frames(tb, root, config):
         if path is not None and not any(p in Path(path).parts for p in (".venv", "venv", "site-packages")):
             if not config.getoption("context_no_source") and frame.f_code.co_name != "<module>":
                 entry.update(function_source(frame.f_code, limit))
+            if config.getoption("context_args"):
+                entry["arguments_at_failure"] = arguments(frame, limit)
             if config.getoption("context_locals"):
                 entry["locals"] = scalar_locals(frame, limit)
             result.append(entry)

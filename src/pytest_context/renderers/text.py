@@ -33,10 +33,14 @@ def error_lines(error):
         if frame.get("source"):
             lines.append(f'  Source (line {frame["source_start"]}):')
             lines.extend("    " + line for line in frame["source"].splitlines())
+        for key, value in frame.get("arguments_at_failure", {}).items():
+            lines.append(f'    Argument {key} = {value["repr"]}')
         if frame.get("locals"):
             lines.extend(f"    {key} = {value}" for key, value in frame["locals"].items())
     for call in error.get("related_calls", []):
         lines.append(f'  Related call: {call["file"]}:{call["line"]} {call["function"]}')
+        for key, value in call.get("arguments_at_entry", {}).items():
+            lines.append(f'    Entry argument {key} = {value["repr"]}')
         if call.get("source"):
             lines.extend("    " + line for line in call["source"].splitlines())
     return lines
