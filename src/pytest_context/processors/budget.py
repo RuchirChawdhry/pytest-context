@@ -60,7 +60,8 @@ def bound_event(event, maximum):
         if fits():
             return event
     if len(error.get("frames", [])) > 1:
-        error["frames"] = error["frames"][-1:]
+        from .fields import essential_frames
+        error["frames"] = essential_frames(error["frames"])
         removed.append("earlier_frames")
         if fits():
             return event

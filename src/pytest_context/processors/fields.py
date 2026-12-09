@@ -19,7 +19,12 @@ def parse_fields(value):
     return result
 
 
-# The mandatory envelope, exception type/message and terminal location stay intact.
+# Prefer the innermost project location when reducing traceback detail.
+def essential_frames(frames):
+    return ([next((f for f in reversed(frames) if f.get("scope") == "project"), frames[-1])] if frames else [])
+
+
+# The mandatory envelope, exception type/message and a failure location stay intact.
 def project(event, include=None, exclude=None):
     excluded = exclude or set()
     selected = FIELDS if include is None else include
@@ -34,7 +39,7 @@ def project(event, include=None, exclude=None):
         # Keep at least the last known frame even if traceback was excluded.
         frames = error.get("frames", [])
         if not keep("traceback"):
-            error["frames"] = frames[-1:]
+            error["frames"] = essential_frames(frames)
         for frame in error.get("frames", []) + error.get("related_calls", []):
             for name, keys in (("source", ("source", "source_start", "statement")),
                                ("arguments", ("arguments_at_entry", "arguments_at_failure")),
