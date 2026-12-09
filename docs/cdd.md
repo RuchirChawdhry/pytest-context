@@ -16,10 +16,10 @@ The commit is the unit of work, review, and verification. Do not batch unrelated
 
 - Use `uv run --extra test pytest` for the full suite; focused pytest invocations for isolated changes.
 - Use the existing synthetic corpus for report behavior, not as normal passing tests.
-- GitHub Actions uses ubuntu-slim only. Keep the Python/pytest compatibility matrix.
+- GitHub Actions uses ubuntu-slim only. Test supported Python versions with pytest 9.2+ (below 10); pytest 8 is out of scope.
 - Prefer observable output and independent parsers over snapshots alone.
 - General benchmarks: runtime overhead, memory, report size and correctness. No comparative token-efficiency project or fixer-agent integration.
 
 ## Commit plan
 
-See the plans for [report controls](cdd/0003-report-controls.md), [compatibility and overhead](cdd/0003-compatibility-overhead.md), [uv-native CI](cdd/0003-uv-ci.md), [stdout defaults](cdd/0002-stdout-default.md) and [initial reporting](cdd/0001-reporting.md). New plans must be recorded before their implementation commits. A plan entry is not complete until its checks actually pass.
+See the plans for [pytest 9 only](cdd/0004-pytest9-only.md), [report controls](cdd/0003-report-controls.md), [compatibility and overhead](cdd/0003-compatibility-overhead.md), [uv-native CI](cdd/0003-uv-ci.md), [stdout defaults](cdd/0002-stdout-default.md) and [initial reporting](cdd/0001-reporting.md). New plans must be recorded before their implementation commits. A plan entry is not complete until its checks actually pass.

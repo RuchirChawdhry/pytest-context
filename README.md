@@ -4,7 +4,7 @@ Failure-first, agent-friendly pytest diagnostics. No inference; native serialize
 
 ## Install and run
 
-[uv](https://docs.astral.sh/uv/) is the package and environment manager for this project. Python 3.10 or newer is required.
+[uv](https://docs.astral.sh/uv/) is the package and environment manager for this project. Python 3.10 or newer and pytest 9.2 or newer (below 10) are required. Pytest 8 is no longer supported.
 
 ```sh
 git clone https://github.com/RuchirChawdhry/pytest-context.git
@@ -81,7 +81,7 @@ uv run pytest -n 2 --context-output jsonl=stdout
 - With xdist, workers enrich native pytest reports and the controller owns output, sequencing, summary and history. JSONL ordering reflects controller arrival order. Use the same plugin environment on all workers.
 
 
-Runtime overhead: see [benchmark instructions](benchmarks/README.md#native-pytest-overhead). CI publishes measurements for pytest 8 and 9 after compatibility checks pass.
+Runtime overhead: see [benchmark instructions](benchmarks/README.md#native-pytest-overhead). CI publishes measurements for pytest 9 after compatibility checks pass.
 
 ## Report controls and queries
 
