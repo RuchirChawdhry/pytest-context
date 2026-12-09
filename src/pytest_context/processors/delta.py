@@ -7,7 +7,16 @@ import tempfile
 
 # Compare exact test IDs, phase and fingerprint rather than grouping away failures.
 def identity(record):
-    return record["nodeid"], record["phase"], record["fingerprint"]
+    return record["nodeid"], record["phase"], record.get("subtest_id", ""), record["fingerprint"]
+
+
+# Keep historical parent-only records compatible with the additive subtest identity.
+def identity_record(key):
+    nodeid, phase, subtest_id, fingerprint = key
+    result = {"nodeid": nodeid, "phase": phase, "fingerprint": fingerprint}
+    if subtest_id:
+        result["subtest_id"] = subtest_id
+    return result
 
 
 class History:
@@ -24,12 +33,13 @@ class History:
                 key = identity(record)
                 if not all(isinstance(value, str) for value in key):
                     raise ValueError("invalid context history entry")
-                self.previous[key] = dict(zip(("nodeid", "phase", "fingerprint"), key))
+                self.previous[key] = identity_record(key)
 
     # Persist only identity fields, not messages, arguments or source.
     def observe(self, event):
-        key = identity(event)
-        self.current[key] = dict(zip(("nodeid", "phase", "fingerprint"), key))
+        record = dict(event, subtest_id=event.get("subtest", {}).get("id", ""))
+        key = identity(record)
+        self.current[key] = identity_record(key)
 
     # Absence is not resolution: require a successful execution of the same phase.
     def finish(self, phases, exit_code):
@@ -40,7 +50,7 @@ class History:
         for key, record in sorted(self.previous.items()):
             if key in self.current:
                 continue
-            outcome = phases.get(key[:2])
+            outcome = phases.get(key[:3] if key[2] else key[:2])
             if outcome == "passed":
                 delta["resolved"].append(record)
             elif outcome == "failed":

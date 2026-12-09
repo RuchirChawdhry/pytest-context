@@ -32,4 +32,5 @@ def render(document):
                                     "summary": summary, "tests": tests},
                         "extra": {"pytest-context": {"run_id": start["run_id"], "exit_code": end["exit_code"],
                                                      "collection_errors": collection, **({"delta": end["delta"]} if "delta" in end else {}),
-                                                     "source_groups": end.get("source_groups", {})}}})
+                                                     "source_groups": end.get("source_groups", {}),
+                                                     **({"subtests": end["subtests"]} if "subtests" in end else {})}}})

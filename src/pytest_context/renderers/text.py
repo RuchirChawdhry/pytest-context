@@ -6,7 +6,8 @@ def failure_text(event):
     error = event["error"]
     frame = error["frames"][-1] if error["frames"] else {}
     location = f'{frame["file"]}:{frame["line"]} ' if frame else ""
-    return f'{event["nodeid"]} [{event["phase"]}] {location}{error["type"]}: {error["message"]}'
+    subtest = f' [subtest {event["subtest"]["id"]}]' if "subtest" in event else ""
+    return f'{event["nodeid"]}{subtest} [{event["phase"]}] {location}{error["type"]}: {error["message"]}'
 
 
 # Preserve exception chains, locations, source and locals.
@@ -50,6 +51,10 @@ def error_lines(error):
 def detail(event):
     lines = [f'{event["nodeid"]} [{event["phase"]}]',
              f'Fingerprint: {event["fingerprint"]}']
+    if "subtest" in event:
+        sub = event["subtest"]
+        lines.append(f'Subtest: {sub["id"]} {sub.get("message", "")}')
+        lines.extend(f"  {name} = {value}" for name, value in sub["parameters"].items())
     if "source_fingerprint" in event:
         lines.append(f'Source group: {event["source_fingerprint"]}')
     if "worker_id" in event:
@@ -70,6 +75,8 @@ def summary(document):
     result = (f'{end["passed"]} passed, {end["failed"]} failed, {end["skipped"]} skipped, '
             f'{end["collection_errors"]} collection errors; '
             f'{end["failure_events"]} failure events; exit {end["exit_code"]}')
+    if "subtests" in end:
+        result += "\nSubtests: " + ", ".join(f"{count} {status}" for status, count in end["subtests"].items())
     if "delta" in end:
         delta = end["delta"]
         result += "\nHistory: " + ", ".join(f"{len(delta[key])} {key}" for key in ("new", "persistent", "resolved", "changed", "not_run"))
@@ -83,6 +90,8 @@ def success_line(document):
     parts = [f'PASS {end["passed"]}/{end["collected"]} tests']
     if end["skipped"]:
         parts.append(f'{end["skipped"]} skipped')
+    if "subtests" in end:
+        parts.append("subtests: " + ", ".join(f"{count} {status}" for status, count in end["subtests"].items()))
     parts.append(f"{seconds:.2f}s")
     if "delta" in end:
         delta = end["delta"]

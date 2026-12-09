@@ -6,6 +6,7 @@ from .collectors.assertions import AssertionCapture
 from .collectors.calls import CallCapture
 from .collectors.exceptions import exception_record, report_error
 from .collectors.streams import streams
+from .collectors.subtests import Subtests, is_subtest
 from .models import Run
 from .processors.fields import project
 from .processors.budget import bound_event
@@ -25,6 +26,7 @@ class Reporter:
         self.outcomes = {}
         self.durations = defaultdict(float)
         self.collection_errors = 0
+        self.subtests = Subtests()
         self.source_groups = defaultdict(int)
         self.collection_failures_seen = set()
         self.limit = config.getoption("context_max_chars")
@@ -70,12 +72,25 @@ class Reporter:
         return report
 
     # Track test outcomes by node ID, counting teardown failures only once.
+    @pytest.hookimpl(tryfirst=True)
     def pytest_runtest_logreport(self, report):
         if self.storage is None:
             return
+        if is_subtest(report):
+            context = self.subtests.observe(report, self.limit)
+            if self.history is not None:
+                self.phases[(report.nodeid, report.when, context["id"])] = report.outcome
+            if report.failed:
+                self.outcomes[report.nodeid] = "failed"
+                self.failure(report, report.when, subtest=context)
+            return
         self.durations[report.nodeid] += report.duration
+        aggregate = self.subtests.aggregate(report)
         if self.history is not None:
-            self.phases[(report.nodeid, report.when)] = report.outcome
+            self.phases[(report.nodeid, report.when)] = "passed" if aggregate else report.outcome
+        if aggregate:
+            self.outcomes[report.nodeid] = "failed"
+            return
         current = self.outcomes.get(report.nodeid)
         if report.failed:
             self.outcomes[report.nodeid] = "failed"
@@ -98,13 +113,15 @@ class Reporter:
             self.failure(report, "collection")
 
     # Emit every failed phase immediately; grouping never drops occurrences.
-    def failure(self, report, phase):
+    def failure(self, report, phase, subtest=None):
         error = getattr(report, "context_error", None) or report_error(report, self.limit)
         group = fingerprint(report.nodeid, phase, error)
         self.run.failures += 1
         self.run.groups[group] = self.run.groups.get(group, 0) + 1
         payload = {"nodeid": report.nodeid, "phase": phase, "fingerprint": group,
                    "first_failure": self.run.failures == 1, "error": error}
+        if subtest is not None:
+            payload["subtest"] = subtest
         worker = getattr(report, "worker_id", None)
         if worker is not None:
             payload["worker_id"] = worker
@@ -133,6 +150,8 @@ class Reporter:
             return
         counts = Counter(self.outcomes.values())
         extra = {"delta": self.history.finish(self.phases, int(exitstatus))} if self.history is not None else {}
+        if any(self.subtests.counts.values()):
+            extra["subtests"] = dict(self.subtests.counts)
         self.storage.write(self.run.event("run_end", timestamp_ms=time_ns() // 1_000_000, exit_code=int(exitstatus),
             collected=session.testscollected, passed=counts["passed"], failed=counts["failed"],
             skipped=counts["skipped"], collection_errors=self.collection_errors,
