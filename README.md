@@ -163,3 +163,12 @@ Return snapshots distinguish normal synchronous returns, ambiguous exceptional e
 The packaged [JSON Schema](src/pytest_context/event.schema.json) is a Draft 2020-12 shared v1 envelope. Validate checks complete streams, status reports completeness and sequence gaps, and recover emits complete parsed records without fabricating missing data. Recovery prints status to stderr. Status/validate exit 1 on incomplete streams and 2 on malformed or inconsistent records; recover exits 2 on malformed/inconsistent records. See [protocol design](docs/adr/0008-agentic-stream-intelligence.md).
 
 `unique` emits the first matching event per group immediately, with no change to the original producer. Production grouping uses an observed production traceback or single direct-call candidate, falling back to the test fingerprint if ambiguous. Groups are not proof of a shared defect. The token benchmark measures actual tokenizer counts only when an encoding is explicitly provided; otherwise it reports exact bytes.
+
+## Agentic effectiveness benchmarks
+
+```bash
+uv run --python 3.13 --extra benchmark python benchmarks/agentic_metrics.py --encoding o200k_base
+uv run --python 3.13 --extra benchmark python benchmarks/repair_trials.py prepare --out benchmarks/results/trials --repeats 3
+```
+
+The reporter harness measures consumer-side first actionable failure, real tokenizer counts, oracle-based evidence completeness, paired runtime and peak RSS overhead, and successful-run stdout size. A separate provider-neutral repair-trial harness measures additional tool calls and first-attempt repair rate from external agent traces and held-out regression tests. It does not invoke an LLM or fabricate outcomes. See [benchmark methodology](benchmarks/README.md) for protocols, limits and commands.

@@ -1,6 +1,12 @@
 name: Performance benchmarks
 on:
   workflow_dispatch:
+    inputs:
+      profile:
+        description: Benchmark scope
+        type: choice
+        default: smoke
+        options: [smoke, full]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -17,4 +23,7 @@ jobs:
       pytest-major: '9'
       use-pytest-group: false
       pytest-spec: '>=9.2,<10'
-      overhead-command: python benchmarks/overhead.py --tests 100 --repeats 5
+      test-extra: benchmark
+      overhead-command: ${{ inputs.profile == 'full' && 'python benchmarks/overhead.py --tests 100 --repeats 5 --out benchmarks/results/agentic/legacy-overhead && python benchmarks/agentic_metrics.py --tests 100 --repeats 5 --encoding o200k_base --capture-raw' || 'python benchmarks/agentic_metrics.py --tests 10 --repeats 2 --mode standard --mode compact --mode fixer --scenario passing --scenario mixed --encoding o200k_base --capture-raw' }}
+      overhead-summary: benchmarks/results/agentic/metrics.md
+      overhead-path: benchmarks/results/agentic/
