@@ -8,11 +8,17 @@ tasks:
   install:
     desc: Sync the development environment
     cmds:
-      - uv sync --extra test
+      - uv sync --python 3.13 --extra test
   test:
     desc: Run the plugin test suite
     cmds:
-      - uv run --extra test pytest
+      - uv run --python 3.13 --extra test pytest -x -q -p no:context
+  validate:
+    desc: Run native pytest and both reporter smoke checks on Python 3.13
+    deps: [install]
+    cmds:
+      - uv run --no-sync pytest -x -q -p no:context
+      - uv run --no-sync python scripts/validate_reporters.py
   demo:
     desc: Run intentionally failing synthetic tests
     cmds:
