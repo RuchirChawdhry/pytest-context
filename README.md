@@ -11,6 +11,8 @@ git clone https://github.com/RuchirChawdhry/pytest-context.git
 cd pytest-context
 uv sync --extra test
 uv run pytest --context
+uv run pytest --context | uv run pytest-context first
+uv run pytest --context | uv run pytest-context failures
 uv run pytest --context --context-file results.jsonl
 uv run pytest-context first --file results.jsonl
 uv run pytest-context failures --file results.jsonl
@@ -49,7 +51,7 @@ Seven formats: json, json-ctrf (alias ctrf), yaml (yml), jsonl, toml, text (txt)
     uv run pytest --context-format toml --context-file report.toml
     uv run pytest --context-output jsonl=events.jsonl --context-output markdown=stdout
 
-Output flags implicitly enable the plugin. Without a destination, reports go to stdout; `-` is an alias for stdout. Explicit file destinations replace stdout unless a separate stdout output is requested. Repeat --context-output FORMAT=DEST for multiple destinations. Do not mix it with --context-format/--context-file. Stream destinations suppress native pytest terminal reporting and require captured output (not -s or tee-sys). Third-party plugins writing directly to streams may still interfere. JSONL flushes during execution; all other formats finish at session end. Existing query CLI reads native JSONL only. CTRF includes all completed test outcomes and puts collection failures and detailed native evidence in namespaced extra fields.
+Output flags implicitly enable the plugin. Without a destination, reports go to stdout; `-` is an alias for stdout. Explicit file destinations replace stdout unless a separate stdout output is requested. Repeat --context-output FORMAT=DEST for multiple destinations. Do not mix it with --context-format/--context-file. Stream destinations suppress native pytest terminal reporting and require captured output (not -s or tee-sys). Third-party plugins writing directly to streams may still interfere. JSONL flushes during execution; all other formats finish at session end. The query CLI reads native JSONL from stdin by default; use --file PATH for saved reports. The `first` command flushes its first match immediately and drains stdin until the producer finishes. When piping, use your shell’s pipeline status handling to retain pytest’s exit code (e.g. `set -o pipefail` in Bash). CTRF includes all completed test outcomes and puts collection failures and detailed native evidence in namespaced extra fields.
 
 ## Scope
 
