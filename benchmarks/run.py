@@ -73,7 +73,7 @@ SCENARIOS = {
 
 def execute(command, cwd, env):
     start = time.perf_counter()
-    result = subprocess.run(command, cwd=cwd, env=env, capture_output=True, timeout=300)
+    result = subprocess.run(command, cwd=cwd, env=env, capture_output=True, check=False, timeout=300)
     return result, round(time.perf_counter() - start, 3)
 
 

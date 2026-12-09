@@ -35,6 +35,7 @@ def run_case(tmp_path, *cases, extra=(), enabled=True):
         cwd=ROOT / "benchmarks" / "synthetic",
         env=env,
         capture_output=True,
+        check=False,
         text=True,
         timeout=45,
     )

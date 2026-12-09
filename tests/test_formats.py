@@ -45,6 +45,7 @@ def run(*args, scenario="failure_cases.py"):
         cwd=ROOT / "benchmarks" / "synthetic",
         env=env,
         capture_output=True,
+        check=False,
         text=True,
         encoding="utf-8",
         timeout=45,
