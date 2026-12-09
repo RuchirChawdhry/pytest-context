@@ -4,7 +4,6 @@ import argparse
 import hashlib
 import json
 import os
-import shutil
 import statistics
 import subprocess
 import sys
@@ -193,11 +192,12 @@ def public_report(workspace, mode):
 
 
 # Generate complete balanced trial plans; no agent or credentials are invoked.
-def prepare(output, modes, case_names, repeats):
+def prepare(output, modes, case_names, repeats, encoding=None):
     if output.exists() and any(output.iterdir()):
         raise ValueError("trial output directory must be empty")
     output.mkdir(parents=True, exist_ok=True)
     trials = []
+    (output / "inputs").mkdir()
     for case_name in case_names:
         case = CASES[case_name]
         for mode in modes:
@@ -212,12 +212,15 @@ def prepare(output, modes, case_names, repeats):
                     else ("diagnostics.json" if mode == "ctrf" else "diagnostics.jsonl")
                 )
                 (workspace / name).write_bytes(raw)
-                (workspace / "TASK.md").write_text(
+                prompt = (
                     "Repair the production code so all tests pass. Do not edit tests.\n\n"
-                    + case["description"]
-                    + "\n\n"
-                    + f"Initial diagnostic output: {name}.\n"
-                    + "Submit one final code change. No evaluator feedback is available.\n",
+                    + case["description"] + "\n\n"
+                    + "Submit one final code change. No evaluator feedback is available.\n"
+                )
+                (workspace / "TASK.md").write_text(prompt, encoding="utf-8")
+                diagnostics = raw.decode("utf-8")
+                (output / "inputs" / (trial_id + ".json")).write_text(
+                    json.dumps({"prompt": prompt, "diagnostics": diagnostics}, indent=2) + "\n",
                     encoding="utf-8",
                 )
                 trials.append(
@@ -228,17 +231,19 @@ def prepare(output, modes, case_names, repeats):
                         "repeat": repeat,
                         "case_sha256": case_digest(case),
                         "diagnostics_sha256": hashlib.sha256(raw).hexdigest(),
+                        "diagnostics_bytes": len(raw),
+                        "diagnostics_tokens": len(encoding.encode(diagnostics, disallowed_special=())) if encoding else None,
                     }
                 )
     (output / "plan.json").write_text(
-        json.dumps({"schema": 1, "trials": trials}, indent=2) + "\n", encoding="utf-8"
+        json.dumps({"schema": 1, "tokenizer": encoding.name if encoding else None, "trials": trials}, indent=2) + "\n", encoding="utf-8"
     )
     (output / "traces").mkdir()
     return trials
 
 
 # Validate trace boundaries and count distinct issued tool calls, including failures.
-def read_trace(path, trial_id):
+def read_trace(path, trial_id, diagnostics_sha256):
     if not path.is_file():
         return None
     rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
@@ -248,6 +253,7 @@ def read_trace(path, trial_id):
     if (
         start.get("event") != "attempt_start"
         or start.get("trial_id") != trial_id
+        or start.get("diagnostics_sha256") != diagnostics_sha256
         or end.get("event") != "attempt_end"
         or end.get("status") not in TERMINAL
         or end.get("trial_id") != trial_id
@@ -298,10 +304,14 @@ def check_trial(trial):
 
 # Execute only trusted local candidates against reconstructed public and held-out tests.
 def verify_candidate(workspace, case):
+    public = workspace / "test_public.py"
+    if workspace.is_symlink() or public.is_symlink() or not public.is_file() or public.read_bytes() != case["public"].encode():
+        return {"repair_success": False, "validation": "modified_public_test"}
     with tempfile.TemporaryDirectory(prefix="context-repair-eval-") as folder:
         target = Path(folder)
         write_project(target, case, hidden=True)
         changed = False
+        hashes = {}
         for name, original in case["files"].items():
             candidate = workspace / name
             if (
@@ -310,8 +320,10 @@ def verify_candidate(workspace, case):
                 or candidate.stat().st_size > 128_000
             ):
                 return {"repair_success": False, "validation": "invalid_source_file"}
-            changed |= candidate.read_bytes() != original.encode()
-            shutil.copyfile(candidate, target / name)
+            raw = candidate.read_bytes()
+            changed |= raw != original.encode()
+            hashes[name] = hashlib.sha256(raw).hexdigest()
+            (target / name).write_bytes(raw)
         if not changed:
             return {"repair_success": False, "validation": "no_code_change"}
         try:
@@ -350,6 +362,7 @@ def verify_candidate(workspace, case):
         return {
             "repair_success": success,
             "validation": "passed" if success else "failed",
+            "candidate_sha256": hashes,
             "expected_tests": expected,
             "reported_tests": len(tests),
             "passed_tests": passing,
@@ -384,6 +397,7 @@ def summarize(rows):
                     "planned_for_mode": len(planned),
                     "scored_for_mode": len(completed),
                     "attempts": len(group),
+                    "case_coverage": {case: sum(row["case"] == case for row in group) for case in sorted({row["case"] for row in group})},
                     "missing_for_mode": sum(
                         row.get("validation") == "missing_trace" for row in planned
                     ),
@@ -417,6 +431,8 @@ def summarize(rows):
 
 # Score a single finalized attempt per trial without providing iterative oracle feedback.
 def evaluate(output):
+    if (output / "repair-results.json").exists():
+        raise ValueError("trial results already finalized; prepare a new trial plan for another evaluation")
     plan = json.loads((output / "plan.json").read_text(encoding="utf-8"))
     if plan.get("schema") != 1 or not isinstance(plan.get("trials"), list):
         raise ValueError("invalid trial plan")
@@ -429,7 +445,7 @@ def evaluate(output):
         seen.add(trial_id)
         row = dict(trial)
         try:
-            trace = read_trace(output / "traces" / (trial_id + ".jsonl"), trial_id)
+            trace = read_trace(output / "traces" / (trial_id + ".jsonl"), trial_id, trial["diagnostics_sha256"])
         except (ValueError, OSError, TypeError) as exc:
             row.update(
                 repair_success=None, validation="invalid_trace", trace_error=str(exc)
@@ -469,6 +485,7 @@ def main():
     prep.add_argument("--mode", choices=MODES, action="append")
     prep.add_argument("--case", choices=CASES, action="append")
     prep.add_argument("--repeats", type=int, default=1)
+    prep.add_argument("--encoding")
     score = sub.add_parser("evaluate")
     score.add_argument("--out", type=Path, required=True)
     score.add_argument("--trust-candidates", action="store_true")
@@ -476,11 +493,17 @@ def main():
     if args.command == "prepare":
         if args.repeats < 1:
             parser.error("repeats must be positive")
+        encoding = None
+        if args.encoding:
+            import tiktoken
+
+            encoding = tiktoken.get_encoding(args.encoding)
         trials = prepare(
             args.out,
             list(dict.fromkeys(args.mode or MODES)),
             list(dict.fromkeys(args.case or CASES)),
             args.repeats,
+            encoding,
         )
         print(f"Prepared {len(trials)} trials in {args.out}")
     else:

@@ -136,6 +136,7 @@ def collect(command, cwd, env, timeout=180):
             thread.start()
             try:
                 code = child.wait(timeout=timeout)
+                elapsed = time.perf_counter_ns() - start
             except subprocess.TimeoutExpired:
                 child.kill()
                 child.wait()
@@ -144,7 +145,6 @@ def collect(command, cwd, env, timeout=180):
             thread.join(timeout=5)
             if thread.is_alive():
                 raise RuntimeError("stdout reader did not reach EOF")
-            elapsed = time.perf_counter_ns() - start
         stderr.seek(0)
         return code, elapsed, lines, stderr.read()
 
@@ -204,7 +204,8 @@ def analyze(lines, failures, count, encoding):
                 "evidence": checks,
             }
         )
-    if len(rows) != failures or len({row["nodeid"] for row in rows}) != failures:
+    expected_nodes = {f"test_workload.py::test_workload[{n}]" for n in range(failures)}
+    if len(rows) != failures or {row["nodeid"] for row in rows} != expected_nodes:
         raise ValueError("missing or duplicate failure records")
     return {
         "time_to_first_actionable_ms": first / 1e6 if first is not None else None,
@@ -227,7 +228,7 @@ def analyze(lines, failures, count, encoding):
 
 
 # Run the same generated workload and resource worker for every reporter mode.
-def measure(path, mode, count, failures, env, encoding):
+def measure(path, mode, count, failures, env, encoding, capture=None):
     result = path / "measurement.json"
     result.unlink(missing_ok=True)
     flags = list(MODES[mode])
@@ -250,6 +251,10 @@ def measure(path, mode, count, failures, env, encoding):
     if code != int(failures > 0) or not result.exists():
         raise RuntimeError(f"{mode}: unexpected exit {code}; {stderr[-2000:]!r}")
     raw = b"".join(line for _, line in lines)
+    if capture is not None:
+        capture.mkdir(parents=True, exist_ok=True)
+        (capture / "stdout").write_bytes(raw)
+        (capture / "stderr").write_bytes(stderr)
     row = json.loads(result.read_text(encoding="utf-8"))
     row.update(
         wall_ms=elapsed / 1e6,
@@ -266,6 +271,8 @@ def measure(path, mode, count, failures, env, encoding):
         if stderr:
             raise ValueError(f"unexpected stderr in {mode}: {stderr[-2000:]!r}")
         row.update(analyze(lines, failures, count, encoding))
+        first = row["time_to_first_actionable_ms"]
+        row["first_actionable_before_exit_ms"] = elapsed / 1e6 - first if first is not None else None
     return row
 
 
@@ -290,6 +297,7 @@ def summarize(samples):
                 "peak_rss_kib",
                 "time_to_first_actionable_ms",
                 "native_traceback_ms",
+                "first_actionable_before_exit_ms",
                 "tokens_per_failure",
                 "bytes_per_failure",
                 "completeness",
@@ -356,6 +364,7 @@ def main():
     parser.add_argument("--mode", action="append", choices=MODES)
     parser.add_argument("--scenario", action="append", choices=SCENARIOS)
     parser.add_argument("--encoding")
+    parser.add_argument("--capture-raw", action="store_true")
     parser.add_argument("--out", type=Path, default=Path("benchmarks/results/agentic"))
     args = parser.parse_args()
     if not sys.platform.startswith("linux"):
@@ -385,7 +394,8 @@ def main():
                 order = list(modes)
                 rng.shuffle(order)
                 for mode in order:
-                    row = measure(path, mode, args.tests, failures, env, encoding)
+                    capture = args.out / "raw" / scenario / mode / str(repeat) if args.capture_raw else None
+                    row = measure(path, mode, args.tests, failures, env, encoding, capture)
                     samples.append(
                         dict(row, scenario=scenario, mode=mode, repeat=repeat)
                     )
