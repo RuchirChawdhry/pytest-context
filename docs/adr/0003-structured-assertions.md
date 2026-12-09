@@ -1,0 +1,3 @@
+# ADR 0003 — Structured assertion diagnostics
+
+Use the public pytest_assertrepr_compare hook as an observing wrapper. Keep pytest's return value unchanged. Match comparison evidence to the terminal exception frame and line, via the rewritten assertion call site; if unsupported, preserve the native AssertionError message. No eval, no rerunning functions, no arbitrary application repr. Bound snapshots and avoid unsupported values in machine serializers. Left/right are source order, not inferred actual/expected roles. Provide selected safe scalar dictionary/index differences and pytest's native explanation. Compound expressions may produce multiple observed comparisons. This is additive to schema 1; JSON-CTRF carries the native failure event in its extra field.

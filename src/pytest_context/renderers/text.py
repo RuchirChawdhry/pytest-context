@@ -17,6 +17,15 @@ def error_lines(error):
             lines.append(relation.upper())
             lines.extend(error_lines(error[relation]))
     lines.append(f'{error["type"]}: {error["message"]}')
+    for comp in error.get("assertion", {}).get("comparisons", []):
+        lines.append(f'  Comparison: {comp["operator"]}')
+        lines.append(f'    Left ({comp["left"]["type"]}): {comp["left"]["repr"]}')
+        lines.append(f'    Right ({comp["right"]["type"]}): {comp["right"]["repr"]}')
+        for change in comp.get("differences", []):
+            location = change.get("key", {}).get("repr", str(change.get("index", "")))
+            left = change.get("left", {}).get("repr", str(change.get("left_length", "")))
+            right = change.get("right", {}).get("repr", str(change.get("right_length", "")))
+            lines.append(f'    {change["kind"]} {location}: {left} -> {right}')
     for frame in error["frames"]:
         lines.append(f'  {frame["file"]}:{frame["line"]} in {frame["function"]}')
         if frame.get("statement"):

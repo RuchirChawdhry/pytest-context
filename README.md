@@ -34,4 +34,8 @@ Output flags implicitly enable the plugin. Without a destination, reports use .p
 
 ## Scope
 
-Structured operands, historical delta, parallel execution and stronger redaction remain future work. General benchmarks cover elapsed time, memory, report size and correctness. Agent orchestration/integration and comparative token-efficiency benchmarking are explicitly out of scope. Existing baseline comparisons are retained as development fixtures, not a token-efficiency project.
+Historical delta, parallel execution and stronger redaction remain future work. General benchmarks cover elapsed time, memory, report size and correctness. Agent orchestration/integration and comparative token-efficiency benchmarking are explicitly out of scope. Existing baseline comparisons are retained as development fixtures, not a token-efficiency project.
+
+## Structured assertions
+
+Rewritten assertions capture the actual comparison operator and left/right operands from pytest's assertion explanation hook. Native scalar values, bounded safe representations, selected dictionary and sequence differences, and pytest's original explanation are included in error.assertion. Left/right reflect source operand order; actual/expected are not inferred. Custom objects are opaque and unrewritten/explicit AssertionError falls back to its original message. No assertion expression is reevaluated. Compound assertions may supply multiple observed comparisons; not every comparison is necessarily independently false. The collector uses the pytest rewrite call site to associate evidence with the terminal assertion frame and falls back if unavailable. Source and values remain potentially sensitive.
