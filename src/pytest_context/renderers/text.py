@@ -18,6 +18,13 @@ def error_lines(error):
             lines.append(relation.upper())
             lines.extend(error_lines(error[relation]))
     lines.append(f"{error['type']}: {error['message']}")
+    for note in error.get("notes", []):
+        lines.append("  Note: " + note)
+    for index, child in enumerate(error.get("exceptions", []), 1):
+        lines.append(f"  Exception group member {index}:")
+        lines.extend("    " + line for line in error_lines(child))
+    if error.get("exceptions_omitted"):
+        lines.append(f'  Omitted group members: {error["exceptions_omitted"]}')
     for comp in error.get("assertion", {}).get("comparisons", []):
         lines.append(f"  Comparison: {comp['operator']}")
         lines.append(f"    Left ({comp['left']['type']}): {comp['left']['repr']}")

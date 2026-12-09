@@ -68,7 +68,7 @@ def bound_event(event, maximum):
                 remove(frame, key)
         if fits():
             return event
-    for key in ("cause", "context"):
+    for key in ("cause", "context", "notes", "exceptions"):
         remove(error, key)
         if fits():
             return event

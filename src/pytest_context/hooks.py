@@ -7,14 +7,13 @@ import pytest
 
 from .collectors.assertions import AssertionCapture
 from .collectors.calls import CallCapture
-from .collectors.exceptions import exception_record, report_error
+from .collectors.exceptions import from_exception_info, report_error
 from .collectors.streams import streams
 from .collectors.subtests import Subtests, is_subtest
 from .models import Run
 from .processors.budget import bound_event
 from .processors.fields import project
 from .processors.fingerprints import fingerprint, source_fingerprint
-from .processors.relevance import hidden_frames
 from .renderers.text import failure_text
 
 
@@ -66,9 +65,7 @@ class Reporter:
         try:
             if report.failed and call.excinfo is not None:
                 exc = call.excinfo.value
-                report.context_error = exception_record(
-                    exc, self.config, hidden=hidden_frames(call.excinfo)
-                )
+                report.context_error = from_exception_info(call.excinfo, self.config)
                 assertion = self.assertions.consume(
                     exc, report.context_error["message"]
                 )

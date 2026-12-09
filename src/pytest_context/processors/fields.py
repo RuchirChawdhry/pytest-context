@@ -79,6 +79,8 @@ def project(event, include=None, exclude=None):
         if not keep("related_calls"):
             error.pop("related_calls", None)
             error.pop("call_capture", None)
+        for child in error.get("exceptions", []):
+            prune(child)
         for relation in ("cause", "context"):
             if not keep("chains"):
                 error.pop(relation, None)
