@@ -7,3 +7,5 @@
 | B01 | bench: measure pytest-context runtime and memory overhead | Compare native, loaded-disabled, minimal, standard, full and arguments modes on identical pass/mixed/failure-heavy workloads; repeat paired measurements and publish CI artifacts after tests pass. |
 
 No token-efficiency comparison. GitHub Actions ubuntu-slim only. No claim of successful verification before CI evidence.
+
+C03: replace the comparison wrapper with a passive public hook, match rewritten frame candidates and reject intervening raises. Keep the existing strict operand tests; print observed report assertions on failure for diagnosis.

@@ -40,7 +40,9 @@ def test_assertion_diagnostics(tmp_path):
     events = [json.loads(line) for line in result.stdout.splitlines()]
     assertions = {e["nodeid"].rsplit("::", 1)[1]: e["error"]["assertion"]
                   for e in events if e["event"] == "failure"}
+    assert "comparisons" in assertions["test_message"], assertions
     assert assertions["test_message"]["comparisons"][0]["left"]["value"] == 4
+    assert "comparisons" in assertions["test_scalar"], assertions
     scalar = assertions["test_scalar"]["comparisons"][0]
     assert scalar["operator"] == "=="
     assert scalar["left"]["value"] == 5 and scalar["right"]["value"] == 6
