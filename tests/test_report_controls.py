@@ -42,3 +42,16 @@ def test_query(tmp_path):
     assert "streams" not in matches[0]
     assert list(select(events(report), "groups"))[0]["groups"]
     assert not list(select(events(report), "failures", exception="ValueError"))
+
+
+# Count serialized bytes exactly, while preserving all failure identities.
+def test_event_budget(tmp_path):
+    from pytest_context.processors.budget import event_bytes
+    (tmp_path / "test_fields.py").write_text("def test_bad():\n    print('x' * 5000)\n    raise ValueError('é' * 5000)\n")
+    code, records = run_suite(tmp_path, "--context-max-event-bytes", "800")
+    assert code == 1
+    failure = records[1]
+    assert event_bytes(failure) <= 800
+    assert failure["nodeid"].endswith("::test_bad")
+    assert failure["error"]["frames"][-1]["line"] == 3
+    assert failure["truncation"]["removed"]

@@ -8,6 +8,7 @@ from .collectors.exceptions import exception_record, report_error
 from .collectors.streams import streams
 from .models import Run
 from .processors.fields import project
+from .processors.budget import bound_event
 from .processors.fingerprints import fingerprint, source_fingerprint
 from .processors.relevance import hidden_frames
 from .renderers.text import failure_text
@@ -116,6 +117,7 @@ class Reporter:
             payload["streams"] = streams(report, self.limit)
         event = self.run.event("failure", **payload)
         event = project(event, *self.config._context_fields)
+        event = bound_event(event, self.config.getoption("context_max_event_bytes"))
         self.storage.write(event)
         if self.history is not None:
             self.history.observe(event)

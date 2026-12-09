@@ -12,6 +12,7 @@ OPTIONS = {
     "no-source": ("context_no_source", bool), "no-streams": ("context_no_streams", bool),
     "arguments": ("context_args", bool), "locals": ("context_locals", bool),
     "verbosity": ("context_verbosity", str), "max-chars": ("context_max_chars", int),
+    "max-event-bytes": ("context_max_event_bytes", int),
     "include": ("context_include", list), "exclude": ("context_exclude", list),
 }
 
