@@ -5,12 +5,12 @@ The commit is the unit of work, review, and verification. Do not batch unrelated
 ## Protocol
 
 1. Before implementation, write a dependency-ordered list of proposed commit messages. Each entry has one capability, scoped changes, dependencies, acceptance criteria and exact validation commands.
-2. Work on one entry at a time. Implement the smallest complete change and its tests; do not add unrelated cleanup or speculative features.
+2. Work on one entry at a time. Implement the capability first, then add a focused smoke/regression test; do not add unrelated cleanup or speculative features.
 3. Run targeted tests and relevant checks before committing when a local checkout is available. For shared core changes, run the full suite. Record actual results.
-4. If only remote GitHub CI is available, commit to the feature branch as provisionally unverified, then wait for the required checks to pass before starting the next capability. Never claim an unexecuted test passed.
+4. If only remote GitHub CI is available, commit to the feature branch as provisionally unverified, then inspect CI results when available. Independent implementation commits may proceed; fix observed blockers without delaying unrelated features. Never claim an unexecuted test passed.
 5. Commit implementation and its regression tests together. Use the predeclared message. If a defect is found after commit, make a focused corrective commit with regression coverage; do not rewrite history.
 6. Update the active plan/checkpoint with commit SHA, validation evidence, blockers and next entry. Add ADRs for consequential architectural decisions.
-7. Start the next entry only after the previous one is verified. Do not merge or tag a release while blocking checks fail or are pending.
+7. During early development, prioritize implementation; defer exhaustive test-only milestones. Record any unverified entries explicitly. Do not merge or tag a release while blocking checks fail or are pending.
 
 ## Validation
 
