@@ -1,4 +1,6 @@
 """Report profiles only; pytest retains its own configuration and addopts."""
+from typing import Literal
+
 import pytest
 try:
     import tomllib
@@ -18,6 +20,26 @@ OPTIONS = {
     "max-event-bytes": ("context_max_event_bytes", int),
     "include": ("context_include", list), "exclude": ("context_exclude", list),
 }
+
+
+# Register typed options through pytest 9.2's native configuration API.
+def register_ini(parser):
+    for key, (_, kind) in OPTIONS.items():
+        ini_type = "linelist" if kind is list else kind
+        if key == "verbosity":
+            ini_type = Literal["minimal", "standard", "full"]
+        parser.addini("context_" + key.replace("-", "_"),
+                      f"pytest-context default: {key}", type=ini_type, default=None)
+
+
+# Native configuration supports pytest.toml, pyproject.toml, INI and -o overrides.
+def native_defaults(config):
+    result = {}
+    for key in OPTIONS:
+        value = config.getini("context_" + key.replace("-", "_"))
+        if value is not None:
+            result[key] = value
+    return result
 
 
 # Validate report-specific settings; do not reinterpret pytest's addopts.
@@ -51,6 +73,13 @@ def apply_profiles(config):
         if not isinstance(profiles, dict):
             raise ValueError("profiles must be a table")
         settings = validate({k: v for k, v in table.items() if k != "profiles"})
+        native = validate(native_defaults(config))
+        if native.get("context_output"):
+            settings.pop("context_format", None)
+            settings.pop("context_file", None)
+        if "context_format" in native or "context_file" in native:
+            settings.pop("context_output", None)
+        settings.update(native)
         if name is not None:
             if name not in profiles:
                 raise ValueError(f"unknown context profile: {name}")

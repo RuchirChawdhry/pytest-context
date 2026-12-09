@@ -5,7 +5,7 @@ from pathlib import Path
 from .processors.delta import History
 import pytest
 from .config import add_options, enabled, outputs, apply_verbosity, apply_fields
-from .profiles import apply_profiles
+from .profiles import apply_profiles, register_ini
 from .processors.redaction import Redactor
 from .hooks import Reporter
 from .storage import Storage
@@ -14,6 +14,7 @@ from .storage import Storage
 # Expose the opt-in flags through pytest's normal CLI.
 def pytest_addoption(parser):
     add_options(parser)
+    register_ini(parser)
 
 
 # Configure after pytest's terminal reporter registers so stream reports stay clean.

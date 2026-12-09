@@ -81,3 +81,21 @@ redact-patterns = ['Bearer\s+\S+', 'private-[0-9]+']
 Redaction runs on selected evidence before budgeting and rendering. Named rules target arguments and locals; regex rules target string evidence including source, messages, assertion representations and captured output. Default rules cover common credential names and bearer tokens. Custom names replace redactor default fragments; collector masking remains. Not a security boundary: unknown secrets, encoded values, structured numeric operands, dictionary keys, node IDs, native pytest output, history identities and raw xdist worker messages can still expose sensitive data. Use trusted regexes and review reports before sharing.
 
 No replacement test runner, capture subsystem, assertion re-execution or pytest cache is introduced. Group/history queries describe recorded failures rather than selecting tests to rerun.
+
+
+## Native pytest 9 configuration and subtests
+
+Use pytest's typed config settings in `pyproject.toml`:
+
+```toml
+[tool.pytest]
+minversion = "9.2"
+context_enabled = true
+context_verbosity = "standard"
+context_max_chars = 4000
+context_exclude = ["locals"]
+```
+
+The same keys work in `pytest.toml` under `[pytest]` and via pytest's native `-o` overrides. All existing report-default keys are registered with the `context_` prefix (hyphens become underscores). Precedence: legacy report defaults, native pytest settings, selected named profile, then CLI/addopts. Defaults remain opt-in unless `context_enabled = true` or an explicit reporting request activates them.
+
+Pytest's built-in `subtests` fixture and `unittest.TestCase.subTest()` produce independent failure records. Each includes a `subtest` object (ID, parameters and optional message), while parent test counts remain separate; completed reports expose separate subtest counts. Native pytest determines execution and exit codes. History matches subtest IDs derived from native labels and repeated-label occurrence numbers. Label changes or reordered identical labels can affect matching; arbitrary runtime values may have unstable representations. Subtest reporting is an evolving native pytest API.

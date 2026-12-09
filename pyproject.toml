@@ -24,7 +24,7 @@ pytest-context = "pytest_context.cli:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
-[tool.pytest.ini_options]
+[tool.pytest]
 minversion = "9.2"
 testpaths = ["tests"]
 
