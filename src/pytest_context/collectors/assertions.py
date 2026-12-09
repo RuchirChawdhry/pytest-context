@@ -1,10 +1,12 @@
 """Capture real operands during pytest assertion rewriting, without reevaluation."""
+
 import ast
 import dis
 import linecache
 import math
 import sys
 from itertools import islice
+
 from ..processors.budget import clip
 
 SCALARS = (str, int, float, bool, type(None))
@@ -17,14 +19,27 @@ def preview(value, limit, depth=0):
     kind = type(value)
     if kind in SCALARS or kind is bytes:
         try:
-            return clip(repr(value[:limit] if kind in (str, bytes) and len(value) > limit else value), limit) if kind not in (str, bytes) or len(value) <= limit else clip(repr(value[:limit]), limit - 16) + " [truncated]"
+            return (
+                clip(
+                    repr(
+                        value[:limit]
+                        if kind in (str, bytes) and len(value) > limit
+                        else value
+                    ),
+                    limit,
+                )
+                if kind not in (str, bytes) or len(value) <= limit
+                else clip(repr(value[:limit]), limit - 16) + " [truncated]"
+            )
         except (ValueError, OverflowError):
             return "<unrepresentable>"
     if depth >= MAX_DEPTH:
         return f"<{kind.__name__}: depth limit>"
     if kind is dict:
-        parts = [f"{preview(k, limit, depth + 1)}: {preview(v, limit, depth + 1)}"
-                 for k, v in islice(value.items(), MAX_ITEMS)]
+        parts = [
+            f"{preview(k, limit, depth + 1)}: {preview(v, limit, depth + 1)}"
+            for k, v in islice(value.items(), MAX_ITEMS)
+        ]
         if len(value) > MAX_ITEMS:
             parts.append("...")
         return clip("{" + ", ".join(parts) + "}", limit)
@@ -34,8 +49,12 @@ def preview(value, limit, depth=0):
             parts.sort()
         if len(value) > MAX_ITEMS:
             parts.append("...")
-        left, right = {list: ("[", "]"), tuple: ("(", ")"), set: ("{", "}"),
-                       frozenset: ("frozenset({", "})")}[kind]
+        left, right = {
+            list: ("[", "]"),
+            tuple: ("(", ")"),
+            set: ("{", "}"),
+            frozenset: ("frozenset({", "})"),
+        }[kind]
         if kind is tuple and len(value) == 1:
             parts[0] += ","
         if kind is set and not value:
@@ -48,11 +67,14 @@ def preview(value, limit, depth=0):
 def operand(value, limit):
     kind = type(value)
     result = {"type": kind.__name__, "repr": preview(value, limit)}
-    if kind is bool or (kind is int and -(2**63) <= value < 2**63):
-        result["value"] = value
-    elif kind is float and math.isfinite(value):
-        result["value"] = value
-    elif kind is str and len(value) <= limit:
+    if (
+        kind is bool
+        or (kind is int and -(2**63) <= value < 2**63)
+        or kind is float
+        and math.isfinite(value)
+        or kind is str
+        and len(value) <= limit
+    ):
         result["value"] = value
     return result
 
@@ -70,26 +92,52 @@ def differences(op, left, right, limit):
     if type(left) is dict and type(right) is dict:
         if len(left) > MAX_ITEMS or len(right) > MAX_ITEMS:
             return []
-        if not all(type(key) in SCALARS for key in left) or not all(type(key) in SCALARS for key in right):
+        if not all(type(key) in SCALARS for key in left) or not all(
+            type(key) in SCALARS for key in right
+        ):
             return []
         for key in left:
             if key not in right:
-                changes.append({"kind": "left_only", "key": operand(key, limit),
-                                "left": operand(left[key], limit)})
+                changes.append(
+                    {
+                        "kind": "left_only",
+                        "key": operand(key, limit),
+                        "left": operand(left[key], limit),
+                    }
+                )
             elif scalar_difference(left[key], right[key]):
-                changes.append({"kind": "changed", "key": operand(key, limit),
-                                "left": operand(left[key], limit), "right": operand(right[key], limit)})
+                changes.append(
+                    {
+                        "kind": "changed",
+                        "key": operand(key, limit),
+                        "left": operand(left[key], limit),
+                        "right": operand(right[key], limit),
+                    }
+                )
         for key in right:
             if key not in left:
-                changes.append({"kind": "right_only", "key": operand(key, limit),
-                                "right": operand(right[key], limit)})
+                changes.append(
+                    {
+                        "kind": "right_only",
+                        "key": operand(key, limit),
+                        "right": operand(right[key], limit),
+                    }
+                )
     elif type(left) in (list, tuple) and type(right) is type(left):
         for index, (a, b) in enumerate(islice(zip(left, right), MAX_ITEMS)):
             if scalar_difference(a, b):
-                changes.append({"kind": "changed", "index": index,
-                                "left": operand(a, limit), "right": operand(b, limit)})
+                changes.append(
+                    {
+                        "kind": "changed",
+                        "index": index,
+                        "left": operand(a, limit),
+                        "right": operand(b, limit),
+                    }
+                )
         if len(left) != len(right):
-            changes.append({"kind": "length", "left_length": len(left), "right_length": len(right)})
+            changes.append(
+                {"kind": "length", "left_length": len(left), "right_length": len(right)}
+            )
     return changes[:MAX_ITEMS]
 
 
@@ -104,7 +152,8 @@ def assertion_sites():
             if caller is not None:
                 candidates.append((caller, caller.f_lineno, caller.f_lasti))
         if "@pytest_ar" in frame.f_globals or any(
-                name.startswith("@py_assert") for name in code.co_varnames):
+            name.startswith("@py_assert") for name in code.co_varnames
+        ):
             if not any(site[0] is frame for site in candidates):
                 candidates.append((frame, frame.f_lineno, frame.f_lasti))
         frame = frame.f_back
@@ -117,17 +166,26 @@ def assert_span(frame, line):
         tree = ast.parse("".join(linecache.getlines(frame.f_code.co_filename)))
     except (OSError, SyntaxError, ValueError):
         return None
-    return next((node for node in ast.walk(tree) if isinstance(node, ast.Assert)
-                 and node.lineno <= line <= (node.end_lineno or node.lineno)), None)
+    return next(
+        (
+            node
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Assert)
+            and node.lineno <= line <= (node.end_lineno or node.lineno)
+        ),
+        None,
+    )
 
 
 # A prior raise in the same frame belongs to a caught assertion, not this failure.
 def same_assertion(frame, observed_line, observed_offset, tb):
     if tb.tb_lasti <= observed_offset:
         return False
-    if any(i.opname in ("RAISE_VARARGS", "RERAISE")
-           for i in dis.get_instructions(frame.f_code)
-           if observed_offset < i.offset < tb.tb_lasti):
+    if any(
+        i.opname in ("RAISE_VARARGS", "RERAISE")
+        for i in dis.get_instructions(frame.f_code)
+        if observed_offset < i.offset < tb.tb_lasti
+    ):
         return False
     span = assert_span(frame, tb.tb_lineno)
     if span is not None:
@@ -139,9 +197,17 @@ def same_assertion(frame, observed_line, observed_offset, tb):
 
 # Snapshot real operands immediately, before mutable application objects change.
 def comparison(op, left, right, explanations, limit):
-    result = {"operator": op, "left": operand(left, limit), "right": operand(right, limit)}
+    result = {
+        "operator": op,
+        "left": operand(left, limit),
+        "right": operand(right, limit),
+    }
     for explanation in explanations or ():
-        if explanation and isinstance(explanation, (list, tuple)) and all(isinstance(line, str) for line in explanation):
+        if (
+            explanation
+            and isinstance(explanation, (list, tuple))
+            and all(isinstance(line, str) for line in explanation)
+        ):
             result["pytest_explanation"] = clip("\n".join(explanation), limit)
             break
     changes = differences(op, left, right, limit)
@@ -171,11 +237,19 @@ class AssertionCapture:
             tb = exc.__traceback__
             while tb is not None and tb.tb_next is not None:
                 tb = tb.tb_next
-            matches = [record for sites, record in self.pending
-                       if tb is not None and any(frame is tb.tb_frame and same_assertion(frame, line, offset, tb)
-                                                for frame, line, offset in sites)]
-            result = {"kind": "comparison" if matches else "assertion",
-                      "explanation": message}
+            matches = [
+                record
+                for sites, record in self.pending
+                if tb is not None
+                and any(
+                    frame is tb.tb_frame and same_assertion(frame, line, offset, tb)
+                    for frame, line, offset in sites
+                )
+            ]
+            result = {
+                "kind": "comparison" if matches else "assertion",
+                "explanation": message,
+            }
             if matches:
                 result["comparisons"] = matches
             return result

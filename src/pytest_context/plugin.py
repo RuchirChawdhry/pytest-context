@@ -1,13 +1,16 @@
 """Pytest entry point."""
-import sys
+
 import re
+import sys
 from pathlib import Path
-from .processors.delta import History
+
 import pytest
-from .config import add_options, enabled, outputs, apply_verbosity, apply_fields
-from .profiles import apply_profiles, register_ini
-from .processors.redaction import Redactor
+
+from .config import add_options, apply_fields, apply_verbosity, enabled, outputs
 from .hooks import Reporter
+from .processors.delta import History
+from .processors.redaction import Redactor
+from .profiles import apply_profiles, register_ini
 from .storage import Storage
 
 
@@ -29,13 +32,17 @@ def pytest_configure(config):
     fields = config.getoption("context_redact_fields")
     patterns = config.getoption("context_redact_pattern") or []
     if config.getoption("context_redact") or fields is not None or patterns:
-        names = [name.strip() for name in fields.split(",")] if fields is not None else None
+        names = (
+            [name.strip() for name in fields.split(",")] if fields is not None else None
+        )
         if names is not None and not all(names):
             raise pytest.UsageError("redaction field names must not be empty")
         try:
             config._context_redactor = Redactor(names, patterns)
         except re.error as exc:
-            raise pytest.UsageError(f"invalid context redaction pattern: {exc}") from exc
+            raise pytest.UsageError(
+                f"invalid context redaction pattern: {exc}"
+            ) from exc
     event_limit = config.getoption("context_max_event_bytes")
     if event_limit is not None and event_limit < 512:
         raise pytest.UsageError("--context-max-event-bytes must be at least 512")
@@ -48,17 +55,21 @@ def pytest_configure(config):
         return
     targets = outputs(config)
     history = None
-    if config.getoption('context_history'):
-        path = (Path(config.invocation_params.dir) / config.getoption('context_history')).resolve()
+    if config.getoption("context_history"):
+        path = (
+            Path(config.invocation_params.dir) / config.getoption("context_history")
+        ).resolve()
         if any(target == path for _, target in targets):
-            raise pytest.UsageError('history and report destinations must differ')
+            raise pytest.UsageError("history and report destinations must differ")
         try:
             history = History(path)
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
-            raise pytest.UsageError(f'invalid context history: {exc}') from exc
+            raise pytest.UsageError(f"invalid context history: {exc}") from exc
     if any(isinstance(target, str) for _, target in targets):
         if config.getoption("context_live"):
-            raise pytest.UsageError("--context-live cannot be combined with a stdout/stderr report")
+            raise pytest.UsageError(
+                "--context-live cannot be combined with a stdout/stderr report"
+            )
         if config.getoption("capture") in ("no", "tee-sys"):
             raise pytest.UsageError("stdout/stderr reports require --capture=fd or sys")
         terminal = config.pluginmanager.getplugin("terminalreporter")
@@ -69,4 +80,6 @@ def pytest_configure(config):
     except OSError as exc:
         raise pytest.UsageError(f"cannot open context report: {exc}") from exc
     config.add_cleanup(storage.close)
-    config.pluginmanager.register(Reporter(config, storage, history), "context-reporter")
+    config.pluginmanager.register(
+        Reporter(config, storage, history), "context-reporter"
+    )

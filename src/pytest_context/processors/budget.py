@@ -15,13 +15,24 @@ def clip(value, limit):
 # Measure the exact compact JSONL representation, including its newline.
 def event_bytes(event):
     import json
-    return len(json.dumps(event, ensure_ascii=True, separators=(",", ":"), allow_nan=False)) + 1
+
+    return (
+        len(
+            json.dumps(event, ensure_ascii=True, separators=(",", ":"), allow_nan=False)
+        )
+        + 1
+    )
 
 
 # Prefer independent failure identity, terminal location and assertion evidence.
 def bound_event(event, maximum):
     from copy import deepcopy
-    if maximum is None or event.get("event") != "failure" or event_bytes(event) <= maximum:
+
+    if (
+        maximum is None
+        or event.get("event") != "failure"
+        or event_bytes(event) <= maximum
+    ):
         return event
     event = deepcopy(event)
     removed = []
@@ -48,8 +59,10 @@ def bound_event(event, maximum):
     remove(error, "call_capture")
     if fits():
         return event
-    for group in (("locals", "arguments_at_entry", "arguments_at_failure"),
-                  ("source", "source_start", "statement")):
+    for group in (
+        ("locals", "arguments_at_entry", "arguments_at_failure"),
+        ("source", "source_start", "statement"),
+    ):
         for frame in error.get("frames", []):
             for key in group:
                 remove(frame, key)
@@ -61,6 +74,7 @@ def bound_event(event, maximum):
             return event
     if len(error.get("frames", [])) > 1:
         from .fields import essential_frames
+
         error["frames"] = essential_frames(error["frames"])
         removed.append("earlier_frames")
         if fits():

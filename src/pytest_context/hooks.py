@@ -1,15 +1,18 @@
 """Capture the final pytest outcome and retain failure-first evidence."""
+
 from collections import Counter, defaultdict
 from time import time_ns
+
 import pytest
+
 from .collectors.assertions import AssertionCapture
 from .collectors.calls import CallCapture
 from .collectors.exceptions import exception_record, report_error
 from .collectors.streams import streams
 from .collectors.subtests import Subtests, is_subtest
 from .models import Run
-from .processors.fields import project
 from .processors.budget import bound_event
+from .processors.fields import project
 from .processors.fingerprints import fingerprint, source_fingerprint
 from .processors.relevance import hidden_frames
 from .renderers.text import failure_text
@@ -37,13 +40,18 @@ class Reporter:
     def pytest_sessionstart(self, session):
         if self.storage is None:
             return
-        self.storage.write(self.run.event("run_start", pytest=pytest.__version__, timestamp_ms=time_ns() // 1_000_000))
+        self.storage.write(
+            self.run.event(
+                "run_start",
+                pytest=pytest.__version__,
+                timestamp_ms=time_ns() // 1_000_000,
+            )
+        )
 
     # Capture real comparison operands without changing pytest's native explanation.
     @pytest.hookimpl(tryfirst=True)
     def pytest_assertrepr_compare(self, config, op, left, right):
         self.assertions.observe(op, left, right)
-        return None
 
     # Observe returned project calls without replacing pytest's test execution.
     @pytest.hookimpl(wrapper=True, tryfirst=True)
@@ -58,8 +66,12 @@ class Reporter:
         try:
             if report.failed and call.excinfo is not None:
                 exc = call.excinfo.value
-                report.context_error = exception_record(exc, self.config, hidden=hidden_frames(call.excinfo))
-                assertion = self.assertions.consume(exc, report.context_error["message"])
+                report.context_error = exception_record(
+                    exc, self.config, hidden=hidden_frames(call.excinfo)
+                )
+                assertion = self.assertions.consume(
+                    exc, report.context_error["message"]
+                )
                 if assertion is not None:
                     report.context_error["assertion"] = assertion
                 if report.when == "call":
@@ -79,7 +91,9 @@ class Reporter:
         if is_subtest(report):
             context = self.subtests.observe(report, self.limit)
             if self.history is not None:
-                self.phases[(report.nodeid, report.when, context["id"])] = report.outcome
+                self.phases[(report.nodeid, report.when, context["id"])] = (
+                    report.outcome
+                )
             if report.failed:
                 self.outcomes[report.nodeid] = "failed"
                 self.failure(report, report.when, subtest=context)
@@ -87,7 +101,9 @@ class Reporter:
         self.durations[report.nodeid] += report.duration
         aggregate = self.subtests.aggregate(report)
         if self.history is not None:
-            self.phases[(report.nodeid, report.when)] = "passed" if aggregate else report.outcome
+            self.phases[(report.nodeid, report.when)] = (
+                "passed" if aggregate else report.outcome
+            )
         if aggregate:
             self.outcomes[report.nodeid] = "failed"
             return
@@ -114,12 +130,19 @@ class Reporter:
 
     # Emit every failed phase immediately; grouping never drops occurrences.
     def failure(self, report, phase, subtest=None):
-        error = getattr(report, "context_error", None) or report_error(report, self.limit)
+        error = getattr(report, "context_error", None) or report_error(
+            report, self.limit
+        )
         group = fingerprint(report.nodeid, phase, error)
         self.run.failures += 1
         self.run.groups[group] = self.run.groups.get(group, 0) + 1
-        payload = {"nodeid": report.nodeid, "phase": phase, "fingerprint": group,
-                   "first_failure": self.run.failures == 1, "error": error}
+        payload = {
+            "nodeid": report.nodeid,
+            "phase": phase,
+            "fingerprint": group,
+            "first_failure": self.run.failures == 1,
+            "error": error,
+        }
         if subtest is not None:
             payload["subtest"] = subtest
         worker = getattr(report, "worker_id", None)
@@ -149,12 +172,28 @@ class Reporter:
         if self.storage is None:
             return
         counts = Counter(self.outcomes.values())
-        extra = {"delta": self.history.finish(self.phases, int(exitstatus))} if self.history is not None else {}
+        extra = (
+            {"delta": self.history.finish(self.phases, int(exitstatus))}
+            if self.history is not None
+            else {}
+        )
         if any(self.subtests.counts.values()):
             extra["subtests"] = dict(self.subtests.counts)
-        self.storage.write(self.run.event("run_end", timestamp_ms=time_ns() // 1_000_000, exit_code=int(exitstatus),
-            collected=session.testscollected, passed=counts["passed"], failed=counts["failed"],
-            skipped=counts["skipped"], collection_errors=self.collection_errors,
-            failure_events=self.run.failures, groups=self.run.groups, source_groups=dict(self.source_groups), **extra))
+        self.storage.write(
+            self.run.event(
+                "run_end",
+                timestamp_ms=time_ns() // 1_000_000,
+                exit_code=int(exitstatus),
+                collected=session.testscollected,
+                passed=counts["passed"],
+                failed=counts["failed"],
+                skipped=counts["skipped"],
+                collection_errors=self.collection_errors,
+                failure_events=self.run.failures,
+                groups=self.run.groups,
+                source_groups=dict(self.source_groups),
+                **extra,
+            )
+        )
 
         self.storage.finish(self.outcomes, self.durations)

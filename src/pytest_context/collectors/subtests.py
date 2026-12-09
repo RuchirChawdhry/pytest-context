@@ -1,6 +1,7 @@
 """Translate pytest's public native subtest report into independent evidence."""
-from hashlib import sha256
+
 import json
+from hashlib import sha256
 
 import pytest
 
@@ -23,7 +24,10 @@ class Subtests:
         key = (report.nodeid, digest)
         number = self.occurrences.get(key, 0) + 1
         self.occurrences[key] = number
-        result = {"id": f"{digest}:{number}", "parameters": {key: clip(value, limit) for key, value in params.items()}}
+        result = {
+            "id": f"{digest}:{number}",
+            "parameters": {key: clip(value, limit) for key, value in params.items()},
+        }
         if context.msg is not None:
             result["message"] = clip(context.msg, limit)
         self.counts[report.outcome] += 1
@@ -33,11 +37,14 @@ class Subtests:
 
     # Suppress only pytest's explicit aggregate marker, never a real parent exception.
     def aggregate(self, report):
-        return (report.nodeid in self.parents and report.when == "call"
-                and not getattr(report, "context_error", None)
-                and isinstance(report.longrepr, str)
-                and report.longrepr.startswith("contains ")
-                and report.longrepr.endswith(("failed subtest", "failed subtests")))
+        return (
+            report.nodeid in self.parents
+            and report.when == "call"
+            and not getattr(report, "context_error", None)
+            and isinstance(report.longrepr, str)
+            and report.longrepr.startswith("contains ")
+            and report.longrepr.endswith(("failed subtest", "failed subtests"))
+        )
 
 
 # Use the exported pytest 9.2 report type, not private plugin imports.

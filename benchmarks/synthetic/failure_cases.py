@@ -1,7 +1,6 @@
 import logging
 
 import pytest
-
 from app import add, divide, lookup, wrapped_lookup
 
 

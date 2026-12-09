@@ -5,9 +5,9 @@
 def failure_text(event):
     error = event["error"]
     frame = error["frames"][-1] if error["frames"] else {}
-    location = f'{frame["file"]}:{frame["line"]} ' if frame else ""
-    subtest = f' [subtest {event["subtest"]["id"]}]' if "subtest" in event else ""
-    return f'{event["nodeid"]}{subtest} [{event["phase"]}] {location}{error["type"]}: {error["message"]}'
+    location = f"{frame['file']}:{frame['line']} " if frame else ""
+    subtest = f" [subtest {event['subtest']['id']}]" if "subtest" in event else ""
+    return f"{event['nodeid']}{subtest} [{event['phase']}] {location}{error['type']}: {error['message']}"
 
 
 # Preserve exception chains, locations, source and locals.
@@ -17,31 +17,39 @@ def error_lines(error):
         if relation in error:
             lines.append(relation.upper())
             lines.extend(error_lines(error[relation]))
-    lines.append(f'{error["type"]}: {error["message"]}')
+    lines.append(f"{error['type']}: {error['message']}")
     for comp in error.get("assertion", {}).get("comparisons", []):
-        lines.append(f'  Comparison: {comp["operator"]}')
-        lines.append(f'    Left ({comp["left"]["type"]}): {comp["left"]["repr"]}')
-        lines.append(f'    Right ({comp["right"]["type"]}): {comp["right"]["repr"]}')
+        lines.append(f"  Comparison: {comp['operator']}")
+        lines.append(f"    Left ({comp['left']['type']}): {comp['left']['repr']}")
+        lines.append(f"    Right ({comp['right']['type']}): {comp['right']['repr']}")
         for change in comp.get("differences", []):
             location = change.get("key", {}).get("repr", str(change.get("index", "")))
-            left = change.get("left", {}).get("repr", str(change.get("left_length", "")))
-            right = change.get("right", {}).get("repr", str(change.get("right_length", "")))
-            lines.append(f'    {change["kind"]} {location}: {left} -> {right}')
+            left = change.get("left", {}).get(
+                "repr", str(change.get("left_length", ""))
+            )
+            right = change.get("right", {}).get(
+                "repr", str(change.get("right_length", ""))
+            )
+            lines.append(f"    {change['kind']} {location}: {left} -> {right}")
     for frame in error["frames"]:
-        lines.append(f'  {frame["file"]}:{frame["line"]} in {frame["function"]}')
+        lines.append(f"  {frame['file']}:{frame['line']} in {frame['function']}")
         if frame.get("statement"):
             lines.append("    " + frame["statement"])
         if frame.get("source"):
-            lines.append(f'  Source (line {frame["source_start"]}):')
+            lines.append(f"  Source (line {frame['source_start']}):")
             lines.extend("    " + line for line in frame["source"].splitlines())
         for key, value in frame.get("arguments_at_failure", {}).items():
-            lines.append(f'    Argument {key} = {value["repr"]}')
+            lines.append(f"    Argument {key} = {value['repr']}")
         if frame.get("locals"):
-            lines.extend(f"    {key} = {value}" for key, value in frame["locals"].items())
+            lines.extend(
+                f"    {key} = {value}" for key, value in frame["locals"].items()
+            )
     for call in error.get("related_calls", []):
-        lines.append(f'  Related call: {call["file"]}:{call["line"]} {call["function"]}')
+        lines.append(
+            f"  Related call: {call['file']}:{call['line']} {call['function']}"
+        )
         for key, value in call.get("arguments_at_entry", {}).items():
-            lines.append(f'    Entry argument {key} = {value["repr"]}')
+            lines.append(f"    Entry argument {key} = {value['repr']}")
         if call.get("source"):
             lines.extend("    " + line for line in call["source"].splitlines())
     return lines
@@ -49,16 +57,18 @@ def error_lines(error):
 
 # Keep captured evidence attached to its failed phase.
 def detail(event):
-    lines = [f'{event["nodeid"]} [{event["phase"]}]',
-             f'Fingerprint: {event["fingerprint"]}']
+    lines = [
+        f"{event['nodeid']} [{event['phase']}]",
+        f"Fingerprint: {event['fingerprint']}",
+    ]
     if "subtest" in event:
         sub = event["subtest"]
-        lines.append(f'Subtest: {sub["id"]} {sub.get("message", "")}')
+        lines.append(f"Subtest: {sub['id']} {sub.get('message', '')}")
         lines.extend(f"  {name} = {value}" for name, value in sub["parameters"].items())
     if "source_fingerprint" in event:
-        lines.append(f'Source group: {event["source_fingerprint"]}')
+        lines.append(f"Source group: {event['source_fingerprint']}")
     if "worker_id" in event:
-        lines.append(f'Worker: {event["worker_id"]}')
+        lines.append(f"Worker: {event['worker_id']}")
     lines.extend(error_lines(event["error"]))
     for stream in event.get("streams", []):
         lines.extend([stream["section"] + ":", stream["text"].rstrip()])
@@ -72,14 +82,21 @@ def detail(event):
 # Successful tests only contribute to the summary.
 def summary(document):
     end = document["events"][-1]
-    result = (f'{end["passed"]} passed, {end["failed"]} failed, {end["skipped"]} skipped, '
-            f'{end["collection_errors"]} collection errors; '
-            f'{end["failure_events"]} failure events; exit {end["exit_code"]}')
+    result = (
+        f"{end['passed']} passed, {end['failed']} failed, {end['skipped']} skipped, "
+        f"{end['collection_errors']} collection errors; "
+        f"{end['failure_events']} failure events; exit {end['exit_code']}"
+    )
     if "subtests" in end:
-        result += "\nSubtests: " + ", ".join(f"{count} {status}" for status, count in end["subtests"].items())
+        result += "\nSubtests: " + ", ".join(
+            f"{count} {status}" for status, count in end["subtests"].items()
+        )
     if "delta" in end:
         delta = end["delta"]
-        result += "\nHistory: " + ", ".join(f"{len(delta[key])} {key}" for key in ("new", "persistent", "resolved", "changed", "not_run"))
+        result += "\nHistory: " + ", ".join(
+            f"{len(delta[key])} {key}"
+            for key in ("new", "persistent", "resolved", "changed", "not_run")
+        )
     return result
 
 
@@ -87,18 +104,26 @@ def summary(document):
 def success_line(document):
     start, end = document["events"][0], document["events"][-1]
     seconds = max(0, end["timestamp_ms"] - start["timestamp_ms"]) / 1000
-    parts = [f'PASS {end["passed"]}/{end["collected"]} tests']
+    parts = [f"PASS {end['passed']}/{end['collected']} tests"]
     if end["skipped"]:
-        parts.append(f'{end["skipped"]} skipped')
+        parts.append(f"{end['skipped']} skipped")
     if "subtests" in end:
-        parts.append("subtests: " + ", ".join(f"{count} {status}" for status, count in end["subtests"].items()))
+        parts.append(
+            "subtests: "
+            + ", ".join(
+                f"{count} {status}" for status, count in end["subtests"].items()
+            )
+        )
     parts.append(f"{seconds:.2f}s")
     if "delta" in end:
         delta = end["delta"]
-        parts.append("history: " + ", ".join(
-            f"{len(delta[key])} {key}"
-            for key in ("new", "persistent", "resolved", "changed", "not_run")
-        ))
+        parts.append(
+            "history: "
+            + ", ".join(
+                f"{len(delta[key])} {key}"
+                for key in ("new", "persistent", "resolved", "changed", "not_run")
+            )
+        )
     return " · ".join(parts)
 
 

@@ -1,5 +1,7 @@
 """CTRF 1.0 export with namespaced native diagnostic extensions."""
+
 from collections import Counter, defaultdict
+
 from .json import render as json_render
 
 
@@ -17,20 +19,42 @@ def render(document):
     tests = []
     for result in document["tests"]:
         name = result["nodeid"]
-        test = {"name": name, "status": result["status"], "duration": result["duration_ms"]}
+        test = {
+            "name": name,
+            "status": result["status"],
+            "duration": result["duration_ms"],
+        }
         if failures[name]:
             test["message"] = failures[name][0]["error"]["message"]
             test["extra"] = {"pytest-context": {"failures": failures[name]}}
         tests.append(test)
     counts = Counter(t["status"] for t in tests)
     start, end = events[0], events[-1]
-    summary = {"tests": len(tests), **{s: counts[s] for s in ("passed", "failed", "skipped", "pending", "other")},
-               "start": start["timestamp_ms"], "stop": max(start["timestamp_ms"], end["timestamp_ms"])}
-    return json_render({"reportFormat": "CTRF", "specVersion": "1.0.0",
-                        "generatedBy": "pytest-context",
-                        "results": {"tool": {"name": "pytest", "version": start["pytest"]},
-                                    "summary": summary, "tests": tests},
-                        "extra": {"pytest-context": {"run_id": start["run_id"], "exit_code": end["exit_code"],
-                                                     "collection_errors": collection, **({"delta": end["delta"]} if "delta" in end else {}),
-                                                     "source_groups": end.get("source_groups", {}),
-                                                     **({"subtests": end["subtests"]} if "subtests" in end else {})}}})
+    summary = {
+        "tests": len(tests),
+        **{s: counts[s] for s in ("passed", "failed", "skipped", "pending", "other")},
+        "start": start["timestamp_ms"],
+        "stop": max(start["timestamp_ms"], end["timestamp_ms"]),
+    }
+    return json_render(
+        {
+            "reportFormat": "CTRF",
+            "specVersion": "1.0.0",
+            "generatedBy": "pytest-context",
+            "results": {
+                "tool": {"name": "pytest", "version": start["pytest"]},
+                "summary": summary,
+                "tests": tests,
+            },
+            "extra": {
+                "pytest-context": {
+                    "run_id": start["run_id"],
+                    "exit_code": end["exit_code"],
+                    "collection_errors": collection,
+                    **({"delta": end["delta"]} if "delta" in end else {}),
+                    "source_groups": end.get("source_groups", {}),
+                    **({"subtests": end["subtests"]} if "subtests" in end else {}),
+                }
+            },
+        }
+    )

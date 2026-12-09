@@ -1,4 +1,5 @@
 """Read reports incrementally without loading passing tests or the whole file."""
+
 import json
 import sys
 from contextlib import nullcontext
@@ -25,10 +26,21 @@ def paths(error):
 
 
 # Stream matching events; historical commands return identities from the final summary.
-def select(records, command, *, fingerprint=None, exception=None, path=None, phase=None,
-           limit=None, fields=None):
+def select(
+    records,
+    command,
+    *,
+    fingerprint=None,
+    exception=None,
+    path=None,
+    phase=None,
+    limit=None,
+    fields=None,
+):
     from fnmatch import fnmatchcase
+
     from .processors.fields import project
+
     count = 0
     if limit == 0:
         return
@@ -36,7 +48,10 @@ def select(records, command, *, fingerprint=None, exception=None, path=None, pha
         if command in ("first", "failures", "errors"):
             if event.get("event") != "failure":
                 continue
-            if fingerprint and fingerprint not in (event.get("fingerprint"), event.get("source_fingerprint")):
+            if fingerprint and fingerprint not in (
+                event.get("fingerprint"),
+                event.get("source_fingerprint"),
+            ):
                 continue
             if exception and event["error"]["type"] != exception:
                 continue
@@ -52,12 +67,16 @@ def select(records, command, *, fingerprint=None, exception=None, path=None, pha
             if command == "summary":
                 yield event
             elif command == "groups":
-                yield {"groups": event.get("groups", {}), "source_groups": event.get("source_groups", {})}
+                yield {
+                    "groups": event.get("groups", {}),
+                    "source_groups": event.get("source_groups", {}),
+                }
             else:
                 if "delta" not in event:
-                    raise ValueError("report has no failure history; use --context-history during the run")
-                for record in event["delta"].get(command, [])[:limit]:
-                    yield record
+                    raise ValueError(
+                        "report has no failure history; use --context-history during the run"
+                    )
+                yield from event["delta"].get(command, [])[:limit]
             return
     if command not in ("first", "failures", "errors"):
         raise ValueError("report has no completed run summary")

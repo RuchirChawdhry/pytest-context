@@ -1,9 +1,10 @@
 """Focused end-to-end checks of real operands and unsupported assertion fallback."""
+
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -30,16 +31,37 @@ def test_assertion_diagnostics(tmp_path):
         "    assert value() == 6\n",
         encoding="utf-8",
     )
-    env = dict(os.environ, PYTEST_DISABLE_PLUGIN_AUTOLOAD="1", PYTHONPATH=str(ROOT / "src"))
+    env = dict(
+        os.environ, PYTEST_DISABLE_PLUGIN_AUTOLOAD="1", PYTHONPATH=str(ROOT / "src")
+    )
     for key in ("PYTEST_ADDOPTS", "PYTEST_PLUGINS"):
         env.pop(key, None)
-    result = subprocess.run([sys.executable, "-m", "pytest", "-p", "pytest_context.plugin",
-                             "-p", "no:cacheprovider", "--context-output", "jsonl=stdout",
-                             str(suite)], cwd=tmp_path, env=env, capture_output=True, text=True, timeout=30)
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "-p",
+            "pytest_context.plugin",
+            "-p",
+            "no:cacheprovider",
+            "--context-output",
+            "jsonl=stdout",
+            str(suite),
+        ],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
     assert result.returncode == 1, result.stderr
     events = [json.loads(line) for line in result.stdout.splitlines()]
-    assertions = {e["nodeid"].rsplit("::", 1)[1]: e["error"]["assertion"]
-                  for e in events if e["event"] == "failure"}
+    assertions = {
+        e["nodeid"].rsplit("::", 1)[1]: e["error"]["assertion"]
+        for e in events
+        if e["event"] == "failure"
+    }
     assert "comparisons" in assertions["test_message"], assertions
     assert assertions["test_message"]["comparisons"][0]["left"]["value"] == 4
     assert "comparisons" in assertions["test_scalar"], assertions
@@ -54,5 +76,7 @@ def test_assertion_diagnostics(tmp_path):
     for name in ("test_plain", "test_caught"):
         assert assertions[name]["kind"] == "assertion"
         assert "comparisons" not in assertions[name]
-    assert assertions["test_custom"]["comparisons"][0]["left"]["repr"] == "<Item: opaque>"
+    assert (
+        assertions["test_custom"]["comparisons"][0]["left"]["repr"] == "<Item: opaque>"
+    )
     assert assertions["test_once"]["comparisons"][0]["left"]["value"] == 5
