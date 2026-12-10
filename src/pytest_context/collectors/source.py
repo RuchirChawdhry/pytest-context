@@ -26,8 +26,14 @@ def function_source(code, limit):
     try:
         path = os.path.abspath(filename)
         info = os.stat(path)
-        revision = (path, info.st_dev, info.st_ino, info.st_size,
-                    info.st_mtime_ns, info.st_ctime_ns)
+        revision = (
+            path,
+            info.st_dev,
+            info.st_ino,
+            info.st_size,
+            info.st_mtime_ns,
+            info.st_ctime_ns,
+        )
     except (OSError, ValueError):
         # Generated or loader-provided sources may change without a filesystem revision.
         result = extract.__wrapped__(code, None, limit)

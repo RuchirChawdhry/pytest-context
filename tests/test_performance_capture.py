@@ -41,17 +41,37 @@ def test_monitoring_evidence(tmp_path):
         "        assert sys.monitoring.get_tool(4) is None\n",
         encoding="utf-8",
     )
-    env = dict(os.environ, PYTEST_DISABLE_PLUGIN_AUTOLOAD="1", PYTHONPATH=str(ROOT / "src"))
+    env = dict(
+        os.environ, PYTEST_DISABLE_PLUGIN_AUTOLOAD="1", PYTHONPATH=str(ROOT / "src")
+    )
     for key in ("PYTEST_ADDOPTS", "PYTEST_PLUGINS"):
         env.pop(key, None)
     run = subprocess.run(
-        [sys.executable, "-m", "pytest", "-p", "pytest_context.plugin", "-q",
-         "--context", "--context-args", "--context-returns"],
-        cwd=tmp_path, env=env, capture_output=True, text=True, check=False, timeout=60,
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "-p",
+            "pytest_context.plugin",
+            "-q",
+            "--context",
+            "--context-args",
+            "--context-returns",
+        ],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=60,
     )
     assert run.returncode == 1, run.stdout + run.stderr
     events = [json.loads(line) for line in run.stdout.splitlines()]
-    errors = {e["nodeid"].split("::")[-1]: e["error"] for e in events if e["event"] == "failure"}
+    errors = {
+        e["nodeid"].split("::")[-1]: e["error"]
+        for e in events
+        if e["event"] == "failure"
+    }
     assert set(errors) == {"test_values", "test_unwind"}
     calls = {c["function"]: c for c in errors["test_values"]["related_calls"]}
     assert calls["target"]["arguments_at_entry"]["n"]["value"] == 7
@@ -60,7 +80,9 @@ def test_monitoring_evidence(tmp_path):
     assert calls["mutable"]["returned"]["value"] == 2
     assert calls["rec"]["returned"]["value"] == 3
     assert calls["gen"]["return_status"] == "suspending_function"
-    unwind = next(c for c in errors["test_unwind"]["related_calls"] if c["function"] == "explode")
+    unwind = next(
+        c for c in errors["test_unwind"]["related_calls"] if c["function"] == "explode"
+    )
     assert unwind["return_status"] == "unwound_or_unknown"
     assert "returned" not in unwind
     assert events[-1]["failed"] == 2
@@ -88,11 +110,20 @@ def test_source_revision(tmp_path):
 def test_lazy_imports():
     env = dict(os.environ, PYTHONPATH=str(ROOT / "src"))
     run = subprocess.run(
-        [sys.executable, "-c",
-         "import sys; import pytest_context.plugin; import pytest_context.renderers; "
-         "assert 'pytest_context.hooks' not in sys.modules; "
-         "assert 'pytest_context.renderers.yaml' not in sys.modules; "
-         "assert 'pytest_context.renderers.toml' not in sys.modules"],
-        env=env, capture_output=True, text=True, check=False, timeout=30,
+        [
+            sys.executable,
+            "-c",
+            (
+                "import sys; import pytest_context.plugin; import pytest_context.renderers; "
+                "assert 'pytest_context.hooks' not in sys.modules; "
+                "assert 'pytest_context.renderers.yaml' not in sys.modules; "
+                "assert 'pytest_context.renderers.toml' not in sys.modules"
+            ),
+        ],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=30,
     )
     assert run.returncode == 0, run.stdout + run.stderr

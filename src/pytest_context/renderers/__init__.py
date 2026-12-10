@@ -12,7 +12,11 @@ def render_module(module, document):
 RENDERERS = {
     name: partial(render_module, module)
     for name, module in {
-        "json": "json", "json-ctrf": "ctrf", "yaml": "yaml",
-        "toml": "toml", "text": "text", "markdown": "markdown",
+        "json": "json",
+        "json-ctrf": "ctrf",
+        "yaml": "yaml",
+        "toml": "toml",
+        "text": "text",
+        "markdown": "markdown",
     }.items()
 }

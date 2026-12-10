@@ -5,8 +5,15 @@ from functools import lru_cache
 
 from .assertions import operand
 
-SECRET_NAMES = ("password", "secret", "token", "credential", "key",
-                "authorization", "cookie")
+SECRET_NAMES = (
+    "password",
+    "secret",
+    "token",
+    "credential",
+    "key",
+    "authorization",
+    "cookie",
+)
 
 
 # Cache only argument names and redaction decisions, never mutable frame locals.
@@ -16,7 +23,8 @@ def argument_plan(code):
     names = list(info.args) + [name for name in (info.varargs, info.varkw) if name]
     return tuple(
         (name, any(word in name.lower() for word in SECRET_NAMES))
-        for name in names[:24] if name not in ("self", "cls")
+        for name in names[:24]
+        if name not in ("self", "cls")
     )
 
 
@@ -25,8 +33,10 @@ def snapshot_operand(value, limit, cache=None):
     kind = type(value)
     if cache is not None and (
         kind in (bool, type(None))
-        or kind is int and -(2**63) <= value < 2**63
-        or kind is str and len(value) <= limit
+        or kind is int
+        and -(2**63) <= value < 2**63
+        or kind is str
+        and len(value) <= limit
     ):
         key = (kind, value, limit)
         if key not in cache:

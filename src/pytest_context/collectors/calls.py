@@ -194,7 +194,9 @@ class CallCapture:
             return
         if returned:
             snapshot["return_status"] = "returned"
-            snapshot["returned"] = snapshot_operand(value, min(self.limit, 300), self.values)
+            snapshot["returned"] = snapshot_operand(
+                value, min(self.limit, 300), self.values
+            )
         else:
             snapshot["return_status"] = "unwound_or_unknown"
 
@@ -227,8 +229,13 @@ class CallCapture:
         monitor.set_events(tool, 0)
         for code in self.local_codes:
             monitor.set_local_events(tool, code, 0)
-        for event in (events.PY_START, events.PY_RESUME, events.PY_THROW,
-                      events.PY_RETURN, events.PY_UNWIND):
+        for event in (
+            events.PY_START,
+            events.PY_RESUME,
+            events.PY_THROW,
+            events.PY_RETURN,
+            events.PY_UNWIND,
+        ):
             monitor.register_callback(tool, event, None)
         self.local_codes.clear()
         self.global_returns = False
@@ -257,10 +264,16 @@ class CallCapture:
             mask = events.PY_START | events.PY_RESUME | events.PY_THROW
             try:
                 for event in (events.PY_START, events.PY_RESUME, events.PY_THROW):
-                    self.monitor.register_callback(self.tool, event, self.monitored_start)
+                    self.monitor.register_callback(
+                        self.tool, event, self.monitored_start
+                    )
                 if self.include_returns:
-                    self.monitor.register_callback(self.tool, events.PY_RETURN, self.monitored_return)
-                    self.monitor.register_callback(self.tool, events.PY_UNWIND, self.monitored_unwind)
+                    self.monitor.register_callback(
+                        self.tool, events.PY_RETURN, self.monitored_return
+                    )
+                    self.monitor.register_callback(
+                        self.tool, events.PY_UNWIND, self.monitored_unwind
+                    )
                     mask |= events.PY_UNWIND
                 self.monitor.set_events(self.tool, mask)
                 yield
