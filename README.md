@@ -172,3 +172,19 @@ uv run --python 3.13 --extra benchmark python benchmarks/repair_trials.py prepar
 ```
 
 The reporter harness measures consumer-side first actionable failure, real tokenizer counts, oracle-based evidence completeness, paired runtime and peak RSS overhead, and successful-run stdout size. A separate provider-neutral repair-trial harness measures additional tool calls and first-attempt repair rate from external agent traces and held-out regression tests. It does not invoke an LLM or fabricate outcomes. See [benchmark methodology](benchmarks/README.md) for protocols, limits and commands.
+
+### Historical and parallel scheduling (opt-in)
+
+Install `uv sync --extra parallel`. To build and use native pytest cache history:
+
+```bash
+uv run pytest --context-schedule duration -n 2 --dist worksteal
+uv run pytest --context --context-schedule failure -n auto --context-adaptive-workers --context-max-workers 4 --dist load
+uv run pytest -n 2 --dist loadgroup --context-schedule fixture --context-affinity database --context-worker-stats workers.json
+```
+
+Duration mode orders by exponentially smoothed setup + call + teardown time (0.5 weighting). Failure mode orders previously failing tests first, then longer tests; unknown tests are deterministic ties. Native xdist controls dispatch, so this is an ordering heuristic, not a guarantee of exact start order. History is opt-in, stored under pytest's cache, bounded to 20,000 node IDs, and updated only for completed test protocols. Use native `--cache-clear` to reset it. No tests are omitted. Adaptive worker selection uses the last fully completed matching selection, available logical CPUs and the cap; cold start uses up to two workers. An explicit `-n N` is never overridden. It is a heuristic, not a measured optimal count.
+
+Fixture mode uses native loadgroup and respects existing xdist_group marks. Automatically selects a reusable class/module/package fixture or explicitly named higher-scope fixtures; one preferred fixture per test, keyed by scope boundary and parameter index. It does not widen fixture scope, promise all overlapping fixtures share a worker, or group implicit session fixtures. Fixture introspection uses pytest's internal fixture metadata.
+
+`--context-worker-stats PATH` writes an explicit JSON sidecar (no stdout contamination), with per-worker session time, active test protocol time, utilization, number of protocols and process peak RSS/Windows peak working set. Utilization is not CPU utilization; peak values include startup imports and must not be summed as simultaneous memory. Crashed/unavailable workers report missing values. Regular JSONL failure events are unchanged.

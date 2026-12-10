@@ -3,6 +3,7 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - 'src/pytest_context/scheduling.py'
       - 'benchmarks/parallel.py'
       - 'benchmarks/agentic_metrics.py'
       - 'benchmarks/repair_trials.py'
@@ -32,6 +33,6 @@ jobs:
       pytest-spec: '>=9.2,<10'
       test-extra: benchmark
       test-command: python -c 'import pytest_context, tiktoken'
-      overhead-command: ${{ inputs.profile == 'full' && 'python benchmarks/overhead.py --tests 100 --repeats 5 --out benchmarks/results/agentic/legacy-overhead && python benchmarks/agentic_metrics.py --tests 100 --repeats 5 --encoding o200k_base --capture-raw && python benchmarks/parallel.py --repeats 3' || 'python benchmarks/agentic_metrics.py --tests 10 --repeats 2 --mode standard --mode compact --mode fixer --scenario passing --scenario mixed --encoding o200k_base --capture-raw && python benchmarks/parallel.py --repeats 2' }}
+      overhead-command: ${{ inputs.profile == 'full' && 'python benchmarks/overhead.py --tests 100 --repeats 5 --out benchmarks/results/agentic/legacy-overhead && python benchmarks/agentic_metrics.py --tests 100 --repeats 5 --encoding o200k_base --capture-raw && python benchmarks/parallel.py --repeats 3 && python benchmarks/agentic_metrics.py --tests 100 --repeats 3 --mode fixer --scenario mixed --workers 2 --dist worksteal --encoding o200k_base --capture-raw --out benchmarks/results/agentic/parallel-stream' || 'python benchmarks/agentic_metrics.py --tests 10 --repeats 2 --mode standard --mode compact --mode fixer --scenario passing --scenario mixed --encoding o200k_base --capture-raw && python benchmarks/parallel.py --repeats 2 && python benchmarks/agentic_metrics.py --tests 10 --repeats 2 --mode fixer --scenario mixed --workers 2 --dist worksteal --encoding o200k_base --capture-raw --out benchmarks/results/agentic/parallel-stream' }}
       overhead-summary: benchmarks/results/agentic/metrics.md
       overhead-path: benchmarks/results/agentic/

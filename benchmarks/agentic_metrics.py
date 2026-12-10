@@ -228,10 +228,16 @@ def analyze(lines, failures, count, encoding):
 
 
 # Run the same generated workload and resource worker for every reporter mode.
-def measure(path, mode, count, failures, env, encoding, capture=None):
+def measure(path, mode, count, failures, env, encoding, capture=None, workers=0, scheduler="load"):
     result = path / "measurement.json"
     result.unlink(missing_ok=True)
     flags = list(MODES[mode])
+    stats = path / "worker-stats.json"
+    stats.unlink(missing_ok=True)
+    if workers:
+        flags += ["-p", "xdist.plugin", "-n", str(workers), "--dist", scheduler]
+        if mode not in NATIVE:
+            flags += ["--context-worker-stats", str(stats)]
     if mode not in NATIVE:
         flags += ["--context"]
     command = [
@@ -275,6 +281,8 @@ def measure(path, mode, count, failures, env, encoding, capture=None):
         row["first_actionable_before_exit_ms"] = (
             elapsed / 1e6 - first if first is not None else None
         )
+    if stats.exists():
+        row["worker_stats"] = json.loads(stats.read_text(encoding="utf-8"))
     return row
 
 
@@ -343,6 +351,7 @@ def markdown(data):
         "# Agentic reporter metrics",
         "",
         f"Tokenizer: {data['tokenizer'] or 'not requested'}; measured rounds: {data['repeats']}; warmups per mode: {data.get('warmups', 1)}.",
+        f"Workers: {data.get('workers', 0)}; scheduler: {data.get('scheduler', 'serial')}; RSS scope: {data.get('rss_scope', 'pytest process')}.",
         "First actionable = complete JSONL failure with correct test identity, exception and location, observed at consumer stdout.",
         "Native traceback arrival uses a different criterion and is shown separately.",
         "Tool calls and repair rate require external repair trials; see repair_trials.py.",
@@ -369,6 +378,8 @@ def main():
         default=1,
         help="Unmeasured runs per scenario and mode; use zero for correctness smoke tests",
     )
+    parser.add_argument("--workers", type=int, default=0, help="Use N local xdist workers; 0 is serial")
+    parser.add_argument("--dist", choices=("load", "worksteal"), default="load")
     parser.add_argument("--mode", action="append", choices=MODES)
     parser.add_argument("--scenario", action="append", choices=SCENARIOS)
     parser.add_argument("--encoding")
@@ -377,7 +388,7 @@ def main():
     args = parser.parse_args()
     if not sys.platform.startswith("linux"):
         parser.error("peak RSS measurement requires Linux")
-    if args.tests < 10 or args.repeats < 1 or args.warmups < 0:
+    if args.tests < 10 or args.repeats < 1 or args.warmups < 0 or args.workers < 0:
         parser.error(
             "use at least ten tests, one measured round and nonnegative warmups"
         )
@@ -400,7 +411,7 @@ def main():
             suite(path, args.tests, failures)
             for _ in range(args.warmups):
                 for mode in modes:
-                    measure(path, mode, args.tests, failures, env, encoding)
+                    measure(path, mode, args.tests, failures, env, encoding, workers=args.workers, scheduler=args.dist)
             for repeat in range(args.repeats):
                 order = list(modes)
                 rng.shuffle(order)
@@ -411,7 +422,8 @@ def main():
                         else None
                     )
                     row = measure(
-                        path, mode, args.tests, failures, env, encoding, capture
+                        path, mode, args.tests, failures, env, encoding, capture,
+                        workers=args.workers, scheduler=args.dist,
                     )
                     samples.append(
                         dict(row, scenario=scenario, mode=mode, repeat=repeat)
@@ -429,6 +441,9 @@ def main():
         "tests": args.tests,
         "repeats": args.repeats,
         "warmups": args.warmups,
+        "workers": args.workers,
+        "scheduler": args.dist if args.workers else "serial",
+        "rss_scope": "controller process only" if args.workers else "pytest process",
         "seed": 42,
         "tokenizer": args.encoding,
         "criteria": list(CRITERIA),

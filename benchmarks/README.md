@@ -92,3 +92,11 @@ Status is submitted, abandoned or timeout. Each trial has exactly one finalized 
 ### Fast correctness checks
 
 The reporter metrics CLI defaults to one unmeasured warmup per scenario and mode; `--warmups 0` is intended for integration smoke tests, not performance comparisons. Warmup counts are recorded in the report. The development suite shards reporter scenarios and repair cases into independent xdist items. All twelve repair case/mode baselines still run real pytest processes; cross-case aggregation is tested directly. Actual benchmark samples remain serial and isolated.
+
+### Parallel stream latency
+
+```bash
+uv run --python 3.13 --extra benchmark python benchmarks/agentic_metrics.py --tests 100 --repeats 5 --mode fixer --scenario mixed --workers 2 --dist worksteal --encoding o200k_base --out benchmarks/results/agentic/parallel-stream
+```
+
+Use identical serial and parallel parameters (except workers and output path). First actionable failure is timestamped at the stdout consumer, not worker or controller report creation. Parallel RSS in the standard metric refers to the controller process only; active reporter samples additionally include explicit worker telemetry. Warmups and measured subprocesses remain serial across repetitions.
