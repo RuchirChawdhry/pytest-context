@@ -22,17 +22,13 @@ def test_monitoring_evidence(tmp_path):
         encoding="utf-8",
     )
     (tmp_path / "test_app.py").write_text(
-        "import sys\nfrom app import target, mutable, rec, explode, gen\n"
+        "from app import target, mutable, rec, explode, gen\n"
         "def test_values():\n"
         "    target(1)\n    target(7)\n"
         "    value = [1]\n    mutable(value)\n    value.append(2)\n"
         "    mutable(value)\n    value.append(3)\n"
         "    rec(3)\n    list(gen())\n    assert False\n"
-        "def test_unwind():\n    explode()\n"
-        "def test_cleanup():\n"
-        "    if hasattr(sys, 'monitoring'):\n"
-        "        assert sys.monitoring.get_tool(3) is None\n"
-        "        assert sys.monitoring.get_tool(4) is None\n",
+        "def test_unwind():\n    explode()\n",
         encoding="utf-8",
     )
     # Check cleanup at teardown, outside the observed call phase.
@@ -45,10 +41,6 @@ def test_monitoring_evidence(tmp_path):
         "        assert sys.monitoring.get_tool(4) is None\n",
         encoding="utf-8",
     )
-    # A test function itself runs under the monitor; remove the cleanup assertion there.
-    sample = tmp_path / "test_app.py"
-    sample.write_text(sample.read_text(encoding="utf-8").split("def test_cleanup")[0],
-                      encoding="utf-8")
     env = dict(os.environ, PYTEST_DISABLE_PLUGIN_AUTOLOAD="1", PYTHONPATH=str(ROOT / "src"))
     for key in ("PYTEST_ADDOPTS", "PYTEST_PLUGINS"):
         env.pop(key, None)

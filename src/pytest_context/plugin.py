@@ -61,8 +61,6 @@ def pytest_configure(config):
         from .processors.delta import CacheHistory
 
         if config.getoption("context_history"):
-        from .processors.delta import History
-
             raise pytest.UsageError(
                 "choose either --context-history or --context-cache-history"
             )
@@ -76,6 +74,8 @@ def pytest_configure(config):
         except (ValueError, KeyError, TypeError, AttributeError) as exc:
             raise pytest.UsageError(f"invalid context cache history: {exc}") from exc
     if config.getoption("context_history"):
+        from .processors.delta import History
+
         path = (
             Path(config.invocation_params.dir) / config.getoption("context_history")
         ).resolve()
