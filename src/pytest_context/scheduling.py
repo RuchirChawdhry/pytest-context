@@ -435,8 +435,11 @@ def configure_scheduling(config):
         raise pytest.UsageError(
             "duration/failure scheduling requires --dist load or worksteal"
         )
-    if adaptive and not config.pluginmanager.hasplugin("xdist"):
-        # xdist can also be explicitly registered by its module name.
-        if not config.pluginmanager.hasplugin("xdist.plugin"):
-            raise pytest.UsageError("--context-adaptive-workers requires pytest-xdist")
+    # xdist can also be explicitly registered by its module name.
+    if (
+        adaptive
+        and not config.pluginmanager.hasplugin("xdist")
+        and not config.pluginmanager.hasplugin("xdist.plugin")
+    ):
+        raise pytest.UsageError("--context-adaptive-workers requires pytest-xdist")
     config.pluginmanager.register(Scheduling(config), "context-scheduling")
