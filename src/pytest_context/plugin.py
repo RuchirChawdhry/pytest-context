@@ -119,6 +119,13 @@ def pytest_configure(config):
         terminal = config.pluginmanager.getplugin("terminalreporter")
         if terminal is not None:
             config.pluginmanager.unregister(terminal)
+        # xdist may already have retained a reference to the native terminal.
+        distributed_terminal = config.pluginmanager.getplugin("terminaldistreporter")
+        if distributed_terminal is not None:
+            config.pluginmanager.unregister(distributed_terminal)
+        dsession = config.pluginmanager.getplugin("dsession")
+        if dsession is not None:
+            dsession.terminal = None
     from .storage import Storage
 
     try:

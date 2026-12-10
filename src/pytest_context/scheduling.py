@@ -225,7 +225,10 @@ class Scheduling:
         self.adaptive = config.getoption("context_adaptive_workers")
         self.target = config.getoption("context_worker_stats")
         self.cache_enabled = self.mode != "native" or self.adaptive
-        self.loadgroup = config.getoption("dist", default=None) == "loadgroup"
+        self.loadgroup = (
+            config.getoption("dist", default=None) == "loadgroup"
+            or config.getoption("loadgroup", default=False)
+        )
         data = (
             self.worker.get(WIRE_KEY, {})
             if self.worker is not None
@@ -299,9 +302,7 @@ class Scheduling:
     def pytest_runtest_logreport(self, report):
         if self.worker is not None or not self.cache_enabled:
             return
-        if report.when not in ("setup", "call", "teardown") or hasattr(
-            report, "context"
-        ):
+        if report.when not in ("setup", "call", "teardown") or isinstance(report, pytest.SubtestReport):
             return
         key = canonical_nodeid(report.nodeid, self.loadgroup)
         row = self.pending.setdefault(key, {"seconds": 0.0, "failed": False})
@@ -409,22 +410,24 @@ def configure_scheduling(config):
     mode = config.getoption("context_schedule")
     adaptive = config.getoption("context_adaptive_workers")
     target = config.getoption("context_worker_stats")
-    if mode == "native" and not adaptive and not target:
-        return
     if config.getoption("context_max_workers") < 1:
         raise pytest.UsageError("--context-max-workers must be positive")
     if config.getoption("context_affinity") and mode != "fixture":
         raise pytest.UsageError(
             "--context-affinity requires --context-schedule fixture"
         )
+    if mode == "native" and not adaptive and not target:
+        return
     dist = config.getoption("dist", default="no")
     workers = config.getoption("numprocesses", default=0)
-    if mode == "fixture" and (not workers or dist != "loadgroup"):
+    is_worker = hasattr(config, "workerinput")
+    if mode == "fixture" and not is_worker and (not workers or dist != "loadgroup"):
         raise pytest.UsageError(
             "fixture scheduling requires xdist -n N --dist loadgroup"
         )
     if (
-        workers
+        not is_worker
+        and workers
         and mode in ("duration", "failure")
         and dist not in ("load", "worksteal")
     ):
