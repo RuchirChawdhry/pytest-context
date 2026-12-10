@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="assets/pytest-context.webp">
-    <img src="assets/pytest-context.webp" alt="pytest-context emblem — geometric stained-glass test diagnostics" width="360" />
+    <img src="assets/pytest-context.webp" alt="pytest-context emblem — geometric stained-glass test diagnostics" width="300" />
   </a>
 </p>
 
