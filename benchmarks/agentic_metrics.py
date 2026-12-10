@@ -342,7 +342,7 @@ def markdown(data):
     lines = [
         "# Agentic reporter metrics",
         "",
-        f"Tokenizer: {data['tokenizer'] or 'not requested'}; measured rounds: {data['repeats']}.",
+        f"Tokenizer: {data['tokenizer'] or 'not requested'}; measured rounds: {data['repeats']}; warmups per mode: {data.get('warmups', 1)}.",
         "First actionable = complete JSONL failure with correct test identity, exception and location, observed at consumer stdout.",
         "Native traceback arrival uses a different criterion and is shown separately.",
         "Tool calls and repair rate require external repair trials; see repair_trials.py.",
@@ -363,6 +363,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tests", type=int, default=100)
     parser.add_argument("--repeats", type=int, default=5)
+    parser.add_argument("--warmups", type=int, default=1, help="Unmeasured runs per scenario and mode; use zero for correctness smoke tests")
     parser.add_argument("--mode", action="append", choices=MODES)
     parser.add_argument("--scenario", action="append", choices=SCENARIOS)
     parser.add_argument("--encoding")
@@ -371,8 +372,8 @@ def main():
     args = parser.parse_args()
     if not sys.platform.startswith("linux"):
         parser.error("peak RSS measurement requires Linux")
-    if args.tests < 10 or args.repeats < 1:
-        parser.error("use at least ten tests and one measured round")
+    if args.tests < 10 or args.repeats < 1 or args.warmups < 0:
+        parser.error("use at least ten tests, one measured round and nonnegative warmups")
     encoding = None
     if args.encoding:
         import tiktoken
@@ -390,8 +391,9 @@ def main():
             failures = int(args.tests * SCENARIOS[scenario])
             path = Path(folder) / scenario
             suite(path, args.tests, failures)
-            for mode in modes:
-                measure(path, mode, args.tests, failures, env, encoding)
+            for _ in range(args.warmups):
+                for mode in modes:
+                    measure(path, mode, args.tests, failures, env, encoding)
             for repeat in range(args.repeats):
                 order = list(modes)
                 rng.shuffle(order)
@@ -419,6 +421,7 @@ def main():
         "cpu_count": os.cpu_count(),
         "tests": args.tests,
         "repeats": args.repeats,
+        "warmups": args.warmups,
         "seed": 42,
         "tokenizer": args.encoding,
         "criteria": list(CRITERIA),
