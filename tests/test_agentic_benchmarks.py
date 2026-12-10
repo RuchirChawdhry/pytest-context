@@ -69,9 +69,13 @@ def test_reporter_metrics(tmp_path, scenario):
         assert observed["tokens_per_failure"] is None
         assert len(observed["failure_records"]) == 1
         evidence = observed["failure_records"][0]["evidence"]
-        assert all(evidence[k] for k in ("test_identity", "exception", "failure_location"))
+        assert all(
+            evidence[k] for k in ("test_identity", "exception", "failure_location")
+        )
         assert evidence["entry_argument"] and evidence["return_value"]
-        assert observed["completeness"] == sum(evidence.values()) / len(data["criteria"])
+        assert observed["completeness"] == sum(evidence.values()) / len(
+            data["criteria"]
+        )
     else:
         raw = (output / "raw" / scenario / "fixer" / "0" / "stdout").read_bytes()
         assert observed["successful_output_bytes"] == len(raw)
@@ -116,8 +120,18 @@ def test_repair_trial_evaluator(tmp_path, repair, case):
     if case == "discount":
         # Retain a full CLI roundtrip and both CLI rejection paths.
         invoke(
-            "repair_trials.py", "prepare", "--out", output, "--case", case,
-            "--mode", "native", "--mode", "fixer", "--mode", "ctrf",
+            "repair_trials.py",
+            "prepare",
+            "--out",
+            output,
+            "--case",
+            case,
+            "--mode",
+            "native",
+            "--mode",
+            "fixer",
+            "--mode",
+            "ctrf",
         )
     else:
         repair.prepare(output, MODES, [case], 1)
@@ -130,7 +144,9 @@ def test_repair_trial_evaluator(tmp_path, repair, case):
         workspace = output / "workspaces" / trial["trial_id"]
         assert not (workspace / "test_held_out.py").exists()
         initial = json.loads(
-            (output / "inputs" / (trial["trial_id"] + ".json")).read_text(encoding="utf-8")
+            (output / "inputs" / (trial["trial_id"] + ".json")).read_text(
+                encoding="utf-8"
+            )
         )
         raw = initial["diagnostics"].encode("utf-8")
         assert raw and trial["diagnostics_bytes"] == len(raw)
@@ -153,7 +169,9 @@ def test_repair_trial_evaluator(tmp_path, repair, case):
         invoke("repair_trials.py", "evaluate", "--out", output, expected=2)
         assert not (output / "repair-results.json").exists()
         invoke("repair_trials.py", "evaluate", "--out", output, "--trust-candidates")
-        result = json.loads((output / "repair-results.json").read_text(encoding="utf-8"))
+        result = json.loads(
+            (output / "repair-results.json").read_text(encoding="utf-8")
+        )
     else:
         if case == "boundary":
             edited = trials["native"]
@@ -166,7 +184,10 @@ def test_repair_trial_evaluator(tmp_path, repair, case):
         else:
             trace(output, trials["ctrf"], duplicate=True)
         result = repair.evaluate(output)
-        assert json.loads((output / "repair-results.json").read_text(encoding="utf-8")) == result
+        assert (
+            json.loads((output / "repair-results.json").read_text(encoding="utf-8"))
+            == result
+        )
 
     rows = {row["mode"]: row for row in result["trials"]}
     summary = {row["mode"]: row for row in result["summary"]}
@@ -179,7 +200,14 @@ def test_repair_trial_evaluator(tmp_path, repair, case):
         assert summary["native"]["first_attempt_repair_rate"] == 1
         assert summary["native"]["additional_agent_tool_calls_mean"] == 2
         assert summary["fixer"]["first_attempt_repair_rate"] == 0
-        invoke("repair_trials.py", "evaluate", "--out", output, "--trust-candidates", expected=1)
+        invoke(
+            "repair_trials.py",
+            "evaluate",
+            "--out",
+            output,
+            "--trust-candidates",
+            expected=1,
+        )
     elif case == "boundary":
         assert rows["native"]["validation"] == "modified_public_test"
         assert rows["native"]["repair_success"] is False
@@ -210,11 +238,18 @@ def test_repair_summary(repair):
     for case in CASES:
         for mode in MODES:
             success, validation = outcomes.get((case, mode), (None, "missing_trace"))
-            row = dict(case=case, mode=mode, repair_success=success, validation=validation)
+            row = {
+                "case": case,
+                "mode": mode,
+                "repair_success": success,
+                "validation": validation,
+            }
             if success is not None:
                 row.update(
-                    agent="test-fixture", model="test-fixture",
-                    configuration="fixture-only", additional_agent_tool_calls=2,
+                    agent="test-fixture",
+                    model="test-fixture",
+                    configuration="fixture-only",
+                    additional_agent_tool_calls=2,
                 )
             rows.append(row)
     summary = {row["mode"]: row for row in repair.summarize(rows)}

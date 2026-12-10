@@ -363,7 +363,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tests", type=int, default=100)
     parser.add_argument("--repeats", type=int, default=5)
-    parser.add_argument("--warmups", type=int, default=1, help="Unmeasured runs per scenario and mode; use zero for correctness smoke tests")
+    parser.add_argument(
+        "--warmups",
+        type=int,
+        default=1,
+        help="Unmeasured runs per scenario and mode; use zero for correctness smoke tests",
+    )
     parser.add_argument("--mode", action="append", choices=MODES)
     parser.add_argument("--scenario", action="append", choices=SCENARIOS)
     parser.add_argument("--encoding")
@@ -373,7 +378,9 @@ def main():
     if not sys.platform.startswith("linux"):
         parser.error("peak RSS measurement requires Linux")
     if args.tests < 10 or args.repeats < 1 or args.warmups < 0:
-        parser.error("use at least ten tests, one measured round and nonnegative warmups")
+        parser.error(
+            "use at least ten tests, one measured round and nonnegative warmups"
+        )
     encoding = None
     if args.encoding:
         import tiktoken
