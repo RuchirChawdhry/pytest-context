@@ -225,10 +225,9 @@ class Scheduling:
         self.adaptive = config.getoption("context_adaptive_workers")
         self.target = config.getoption("context_worker_stats")
         self.cache_enabled = self.mode != "native" or self.adaptive
-        self.loadgroup = (
-            config.getoption("dist", default=None) == "loadgroup"
-            or config.getoption("loadgroup", default=False)
-        )
+        self.loadgroup = config.getoption(
+            "dist", default=None
+        ) == "loadgroup" or config.getoption("loadgroup", default=False)
         data = (
             self.worker.get(WIRE_KEY, {})
             if self.worker is not None
@@ -302,7 +301,9 @@ class Scheduling:
     def pytest_runtest_logreport(self, report):
         if self.worker is not None or not self.cache_enabled:
             return
-        if report.when not in ("setup", "call", "teardown") or isinstance(report, pytest.SubtestReport):
+        if report.when not in ("setup", "call", "teardown") or isinstance(
+            report, pytest.SubtestReport
+        ):
             return
         key = canonical_nodeid(report.nodeid, self.loadgroup)
         row = self.pending.setdefault(key, {"seconds": 0.0, "failed": False})
