@@ -41,3 +41,5 @@ jobs:
     with:
       unsafe-fixes: true
       dispatch-workflows-json: '["python-quality.yml","plugin-ci.yml"]'
+      evidence-workflows-json: '["performance.yml"]'
+      evidence-prefixes-json: '["benchmarks/"]'

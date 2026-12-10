@@ -8,16 +8,35 @@ tasks:
   install:
     desc: Sync the development environment
     cmds:
-      - uv sync --python 3.13 --extra test
+      - uv sync --python 3.13 --extra test --group quality
+  fix:
+    desc: Apply Ruff lint fixes, including unsafe fixes, and format
+    cmds:
+      - uv run --python 3.13 --extra test --group quality ruff check --fix --unsafe-fixes --exit-zero .
+      - uv run --no-sync ruff format .
+      - uv run --no-sync ruff check .
   test:
     desc: Run the plugin test suite
     cmds:
-      - uv run --python 3.13 --extra test pytest -x -q -p no:context
+      - uv run --python 3.13 --extra test pytest -x -q -p no:context -n 2 --dist worksteal --durations=20 --durations-min=0
+  test:serial:
+    desc: Run the plugin test suite serially with phase timings
+    cmds:
+      - uv run --python 3.13 --extra test pytest -x -q -p no:context -n 0 --durations=20 --durations-min=0
+  test:parallel:
+    desc: Run fail-fast tests with two xdist workers and slowest phase timings
+    cmds:
+      - uv run --python 3.13 --extra test pytest -x -q -p no:context -n 2 --dist worksteal --durations=20 --durations-min=0
+  benchmark:parallel:
+    desc: Compare serial and xdist execution with phase timings
+    cmds:
+      - uv run --python 3.13 --extra test python benchmarks/parallel.py {{.CLI_ARGS}}
   validate:
     desc: Run native pytest and both reporter smoke checks on Python 3.13
     deps: [install]
     cmds:
-      - uv run --no-sync pytest -x -q -p no:context
+      - task: fix
+      - uv run --no-sync pytest -x -q -p no:context -n 2 --dist worksteal --durations=20 --durations-min=0
       - uv run --no-sync python scripts/validate_reporters.py
   demo:
     desc: Run intentionally failing synthetic tests

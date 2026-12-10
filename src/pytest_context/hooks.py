@@ -22,7 +22,6 @@ from .models import Run
 from .processors.budget import bound_event
 from .processors.fields import project
 from .processors.fingerprints import fingerprint, source_fingerprint
-from .renderers.text import failure_text
 from .state import FIELDS, FIXTURE_FAILURES, REDACTOR
 from .transport import decode, encode
 
@@ -318,6 +317,8 @@ class Reporter:
         if self.history is not None:
             self.history.observe(event)
         if self.config.getoption("context_live"):
+            from .renderers.text import failure_text
+
             terminal = self.config.pluginmanager.getplugin("terminalreporter")
             if terminal:
                 terminal.write_line(failure_text(event))
