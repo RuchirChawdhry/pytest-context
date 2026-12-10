@@ -22,6 +22,34 @@ ALIASES = {"ctrf": "json-ctrf", "yml": "yaml", "txt": "text", "md": "markdown"}
 def add_options(parser):
     group = parser.getgroup("context")
     group.addoption(
+        "--context-schedule",
+        choices=("native", "duration", "failure", "fixture"),
+        default="native",
+        help="Opt-in historical test ordering or fixture affinity",
+    )
+    group.addoption(
+        "--context-adaptive-workers",
+        action="store_true",
+        help="Use historical workload size to choose xdist -n auto workers",
+    )
+    group.addoption(
+        "--context-max-workers",
+        type=int,
+        default=8,
+        help="Upper bound for adaptive worker selection",
+    )
+    group.addoption(
+        "--context-affinity",
+        action="append",
+        default=[],
+        help="Reusable fixture name to group with --context-schedule fixture",
+    )
+    group.addoption(
+        "--context-worker-stats",
+        metavar="PATH",
+        help="Write process-local worker utilization and peak memory JSON",
+    )
+    group.addoption(
         "--context-returns",
         action="store_true",
         default=None,

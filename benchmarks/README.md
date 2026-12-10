@@ -88,3 +88,15 @@ Write one externally recorded JSONL trace to traces/<trial_id>.jsonl:
 Status is submitted, abandoned or timeout. Each trial has exactly one finalized attempt; multiple tool calls or edits within that session are allowed. On submission the agent leaves its production files in the workspace. Evaluation reconstructs original visible and held-out tests in a fresh temporary directory, rejects visible test edits and unchanged submissions, copies only allowlisted production files, runs native pytest, and checks exact passing test counts. Missing/invalid traces are separately reported and excluded from the observed-attempt denominator; timeouts and abandonment are scored as unsuccessful. Results include agent/model/configuration, coverage, per-trial diagnostics sizes, candidate hashes and tool counts. External traces are not independently authenticated; never treat fabricated or manually constructed test traces as agent evidence. Evaluation is one-shot per plan; run a fresh plan for a new experiment. Compare matched case/model/configuration coverage rather than pooling incomparable runs.
 
 **Safety:** candidate Python is executable code. Use a trusted isolated VM/container with no secrets, restrictive filesystem/network access and resource limits. The harness is not a security sandbox. No agent provider is invoked automatically and no credentials are required by the core plugin.
+
+### Fast correctness checks
+
+The reporter metrics CLI defaults to one unmeasured warmup per scenario and mode; `--warmups 0` is intended for integration smoke tests, not performance comparisons. Warmup counts are recorded in the report. The development suite shards reporter scenarios and repair cases into independent xdist items. All twelve repair case/mode baselines still run real pytest processes; cross-case aggregation is tested directly. Actual benchmark samples remain serial and isolated.
+
+### Parallel stream latency
+
+```bash
+uv run --python 3.13 --extra benchmark python benchmarks/agentic_metrics.py --tests 100 --repeats 5 --mode fixer --scenario mixed --workers 2 --dist worksteal --encoding o200k_base --out benchmarks/results/agentic/parallel-stream
+```
+
+Use identical serial and parallel parameters (except workers and output path). First actionable failure is timestamped at the stdout consumer, not worker or controller report creation. Parallel RSS in the standard metric refers to the controller process only; active reporter samples additionally include explicit worker telemetry. Warmups and measured subprocesses remain serial across repetitions.

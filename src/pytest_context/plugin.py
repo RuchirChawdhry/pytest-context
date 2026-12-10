@@ -21,6 +21,15 @@ def pytest_addoption(parser):
 @pytest.hookimpl(trylast=True)
 def pytest_configure(config):
     apply_profiles(config)
+    if (
+        config.getoption("context_schedule") != "native"
+        or config.getoption("context_adaptive_workers")
+        or config.getoption("context_worker_stats")
+        or config.getoption("context_affinity")
+    ):
+        from .scheduling import configure_scheduling
+
+        configure_scheduling(config)
     if not enabled(config):
         return
     from .hooks import Reporter
@@ -56,6 +65,21 @@ def pytest_configure(config):
         config.pluginmanager.register(config.stash[REPORTER], "context-reporter")
         return
     targets = outputs(config)
+    if config.getoption("context_worker_stats"):
+        stats_path = (
+            Path(config.invocation_params.dir)
+            / config.getoption("context_worker_stats")
+        ).resolve()
+        if any(target == stats_path for _, target in targets):
+            raise pytest.UsageError("worker stats and report destinations must differ")
+        if (
+            config.getoption("context_history")
+            and (
+                Path(config.invocation_params.dir) / config.getoption("context_history")
+            ).resolve()
+            == stats_path
+        ):
+            raise pytest.UsageError("worker stats and history destinations must differ")
     history = None
     if config.getoption("context_cache_history"):
         from .processors.delta import CacheHistory
@@ -95,6 +119,13 @@ def pytest_configure(config):
         terminal = config.pluginmanager.getplugin("terminalreporter")
         if terminal is not None:
             config.pluginmanager.unregister(terminal)
+        # xdist may already have retained a reference to the native terminal.
+        distributed_terminal = config.pluginmanager.getplugin("terminaldistreporter")
+        if distributed_terminal is not None:
+            config.pluginmanager.unregister(distributed_terminal)
+        dsession = config.pluginmanager.getplugin("dsession")
+        if dsession is not None:
+            dsession.terminal = None
     from .storage import Storage
 
     try:
@@ -108,3 +139,13 @@ def pytest_configure(config):
     config.add_cleanup(storage.close)
     config.stash[REPORTER] = Reporter(config, storage, history)
     config.pluginmanager.register(config.stash[REPORTER], "context-reporter")
+
+
+# Let native xdist choose its usual count unless adaptive scheduling is requested.
+@pytest.hookimpl(optionalhook=True, tryfirst=True)
+def pytest_xdist_auto_num_workers(config):
+    if not config.getoption("context_adaptive_workers", default=False):
+        return None
+    from .scheduling import auto_workers
+
+    return auto_workers(config)
