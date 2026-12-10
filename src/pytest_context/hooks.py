@@ -264,21 +264,26 @@ class Reporter:
         error = getattr(report, "context_error", None) or report_error(
             report, self.limit
         )
-        origin = attribution(error, report.nodeid)
+        nodeid = report.nodeid
+        if self.config.getoption("context_schedule", default="native") == "fixture" and phase != "collection":
+            from .scheduling import canonical_nodeid
+
+            nodeid = canonical_nodeid(nodeid, loadgroup=True)
+        origin = attribution(error, nodeid)
         if origin:
             error["attribution"] = origin
-        group = fingerprint(report.nodeid, phase, error)
+        group = fingerprint(nodeid, phase, error)
         self.run.failures += 1
         self.run.groups[group] = self.run.groups.get(group, 0) + 1
         payload = {
-            "nodeid": report.nodeid,
+            "nodeid": nodeid,
             "phase": phase,
             "fingerprint": group,
             "first_failure": self.run.failures == 1,
             "error": error,
             "rerun": {
                 "argv": ["uv", "run", "pytest", "--context"]
-                + (["--", report.nodeid] if report.nodeid else [])
+                + (["--", nodeid] if nodeid else [])
             },
         }
         if self.revision:

@@ -123,6 +123,23 @@ def auto_workers(config):
     )
 
 
+# xdist 3.8 writes the legacy _nodeid, which pytest 9.2 no longer reads.
+# Remove once the released xdist supports structured NodeId (pytest issue #15303).
+def restore_loadgroup_ids(items):
+    for item in items:
+        wanted = vars(item).get("_nodeid")
+        current = item.nodeid
+        if (
+            isinstance(wanted, str)
+            and wanted.startswith(current + "@")
+            and list(item.iter_markers("xdist_group"))
+            and hasattr(item, "_id")
+        ):
+            from _pytest.nodeid import coerce_node_id
+
+            item._id = coerce_node_id(wanted)
+
+
 # Choose a reusable fixture identity, scoped to its actual reuse boundary.
 def affinity_key(item, requested):
     info = getattr(item, "_fixtureinfo", None)
@@ -263,6 +280,8 @@ class Scheduling:
                     digest = hashlib.sha256(repr(key).encode()).hexdigest()[:20]
                     item.add_marker(pytest.mark.xdist_group(name="pc-" + digest))
         result = yield
+        if self.mode == "fixture" and self.loadgroup:
+            restore_loadgroup_ids(items)
         if self.mode in ("duration", "failure", "fixture"):
             order = "duration" if self.mode == "fixture" else self.mode
             items.sort(
