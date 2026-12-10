@@ -66,10 +66,19 @@ def pytest_configure(config):
         return
     targets = outputs(config)
     if config.getoption("context_worker_stats"):
-        stats_path = (Path(config.invocation_params.dir) / config.getoption("context_worker_stats")).resolve()
+        stats_path = (
+            Path(config.invocation_params.dir)
+            / config.getoption("context_worker_stats")
+        ).resolve()
         if any(target == stats_path for _, target in targets):
             raise pytest.UsageError("worker stats and report destinations must differ")
-        if config.getoption("context_history") and (Path(config.invocation_params.dir) / config.getoption("context_history")).resolve() == stats_path:
+        if (
+            config.getoption("context_history")
+            and (
+                Path(config.invocation_params.dir) / config.getoption("context_history")
+            ).resolve()
+            == stats_path
+        ):
             raise pytest.UsageError("worker stats and history destinations must differ")
     history = None
     if config.getoption("context_cache_history"):

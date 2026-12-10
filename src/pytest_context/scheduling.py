@@ -25,13 +25,18 @@ def clean_history(data):
         if not isinstance(key, str) or not isinstance(row, dict):
             continue
         seconds = row.get("seconds")
-        if type(seconds) not in (int, float) or not math.isfinite(seconds) or seconds < 0:
+        if (
+            type(seconds) not in (int, float)
+            or not math.isfinite(seconds)
+            or seconds < 0
+        ):
             continue
         result[key] = {
             "seconds": float(seconds),
             "failed": row.get("failed") is True,
             "runs": min(1000000, max(1, row.get("runs", 1)))
-            if type(row.get("runs", 1)) is int else 1,
+            if type(row.get("runs", 1)) is int
+            else 1,
         }
     return result
 
@@ -62,7 +67,9 @@ def cache_snapshot(config):
         data = cache.get(CACHE_KEY, {})
     elif config.pluginmanager.hasplugin("cacheprovider"):
         try:
-            directory = Path(os.path.expandvars(os.path.expanduser(str(config.getini("cache_dir")))))
+            directory = Path(
+                os.path.expandvars(os.path.expanduser(str(config.getini("cache_dir"))))
+            )
             path = config.rootpath / directory / "v" / CACHE_KEY
             data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError, TypeError):
@@ -90,8 +97,11 @@ def recommended_workers(snapshot, signature, cpu, cap):
         return min(2, limit)
     seconds, count = last.get("seconds"), last.get("count")
     if (
-        type(seconds) not in (int, float) or not math.isfinite(seconds)
-        or seconds < 0 or type(count) is not int or count < 1
+        type(seconds) not in (int, float)
+        or not math.isfinite(seconds)
+        or seconds < 0
+        or type(count) is not int
+        or count < 1
     ):
         return min(2, limit)
     # Aim for at least two seconds of historical test work per process.
@@ -106,7 +116,9 @@ def auto_workers(config):
         return None
     cpu = getattr(os, "process_cpu_count", os.cpu_count)() or 1
     return recommended_workers(
-        cache_snapshot(config), selection(config), cpu,
+        cache_snapshot(config),
+        selection(config),
+        cpu,
         config.getoption("context_max_workers"),
     )
 
@@ -142,9 +154,13 @@ def affinity_key(item, requested):
         else:
             boundary = "session"
         key = (name, base, scope, boundary, indices.get(name, -1))
-        keys.append((requested.index(name) if requested else 0,
-                     {"session": 0, "package": 1, "module": 2, "class": 3}[scope],
-                     key))
+        keys.append(
+            (
+                requested.index(name) if requested else 0,
+                {"session": 0, "package": 1, "module": 2, "class": 3}[scope],
+                key,
+            )
+        )
     return min(keys)[-1] if keys else None
 
 
@@ -156,11 +172,16 @@ def peak_rss_bytes():
 
         class Counters(ctypes.Structure):
             _fields_ = [
-                ("cb", wintypes.DWORD), ("PageFaultCount", wintypes.DWORD),
-                ("PeakWorkingSetSize", ctypes.c_size_t), ("WorkingSetSize", ctypes.c_size_t),
-                ("QuotaPeakPagedPoolUsage", ctypes.c_size_t), ("QuotaPagedPoolUsage", ctypes.c_size_t),
-                ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t), ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
-                ("PagefileUsage", ctypes.c_size_t), ("PeakPagefileUsage", ctypes.c_size_t),
+                ("cb", wintypes.DWORD),
+                ("PageFaultCount", wintypes.DWORD),
+                ("PeakWorkingSetSize", ctypes.c_size_t),
+                ("WorkingSetSize", ctypes.c_size_t),
+                ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                ("PagefileUsage", ctypes.c_size_t),
+                ("PeakPagefileUsage", ctypes.c_size_t),
             ]
 
         try:
@@ -168,12 +189,16 @@ def peak_rss_bytes():
             psapi = ctypes.WinDLL("psapi", use_last_error=True)
             kernel.GetCurrentProcess.restype = wintypes.HANDLE
             psapi.GetProcessMemoryInfo.argtypes = [
-                wintypes.HANDLE, ctypes.POINTER(Counters), wintypes.DWORD,
+                wintypes.HANDLE,
+                ctypes.POINTER(Counters),
+                wintypes.DWORD,
             ]
             psapi.GetProcessMemoryInfo.restype = wintypes.BOOL
             counters = Counters()
             counters.cb = ctypes.sizeof(counters)
-            if psapi.GetProcessMemoryInfo(kernel.GetCurrentProcess(), ctypes.byref(counters), counters.cb):
+            if psapi.GetProcessMemoryInfo(
+                kernel.GetCurrentProcess(), ctypes.byref(counters), counters.cb
+            ):
                 return counters.PeakWorkingSetSize
         except (AttributeError, OSError):
             pass
@@ -201,7 +226,11 @@ class Scheduling:
         self.target = config.getoption("context_worker_stats")
         self.cache_enabled = self.mode != "native" or self.adaptive
         self.loadgroup = config.getoption("dist", default=None) == "loadgroup"
-        data = self.worker.get(WIRE_KEY, {}) if self.worker is not None else cache_snapshot(config)
+        data = (
+            self.worker.get(WIRE_KEY, {})
+            if self.worker is not None
+            else cache_snapshot(config)
+        )
         self.history = clean_history(data.get("history", {}))
         self.previous = data.get("last")
         self.pending = {}
@@ -234,9 +263,11 @@ class Scheduling:
         result = yield
         if self.mode in ("duration", "failure", "fixture"):
             order = "duration" if self.mode == "fixture" else self.mode
-            items.sort(key=lambda item: priority(
-                canonical_nodeid(item.nodeid, self.loadgroup), self.history, order
-            ))
+            items.sort(
+                key=lambda item: priority(
+                    canonical_nodeid(item.nodeid, self.loadgroup), self.history, order
+                )
+            )
         return result
 
     # Record actual selected counts in serial or from the first xdist collection.
@@ -268,7 +299,9 @@ class Scheduling:
     def pytest_runtest_logreport(self, report):
         if self.worker is not None or not self.cache_enabled:
             return
-        if report.when not in ("setup", "call", "teardown") or hasattr(report, "context"):
+        if report.when not in ("setup", "call", "teardown") or hasattr(
+            report, "context"
+        ):
             return
         key = canonical_nodeid(report.nodeid, self.loadgroup)
         row = self.pending.setdefault(key, {"seconds": 0.0, "failed": False})
@@ -279,7 +312,9 @@ class Scheduling:
 
     # Serialize only primitive process statistics through native xdist workeroutput.
     def statistics(self):
-        elapsed = max(0.0, perf_counter() - self.started) if self.started is not None else 0.0
+        elapsed = (
+            max(0.0, perf_counter() - self.started) if self.started is not None else 0.0
+        )
         return {
             "session_seconds": elapsed,
             "active_seconds": self.active,
@@ -302,19 +337,29 @@ class Scheduling:
     # Preserve unexecuted history on fail-fast or filtered runs; learn only complete phases.
     def save_history(self, exitstatus):
         cache = getattr(self.config, "cache", None)
-        if cache is None or not self.cache_enabled or self.config.getoption("collectonly"):
+        if (
+            cache is None
+            or not self.cache_enabled
+            or self.config.getoption("collectonly")
+        ):
             return
         for key, row in self.completed.items():
             old = self.history.pop(key, None)
             self.history[key] = {
-                "seconds": row["seconds"] if old is None else 0.5 * (old["seconds"] + row["seconds"]),
+                "seconds": row["seconds"]
+                if old is None
+                else 0.5 * (old["seconds"] + row["seconds"]),
                 "failed": row["failed"],
                 "runs": 1 if old is None else min(1000000, old["runs"] + 1),
             }
         while len(self.history) > MAX_HISTORY:
             self.history.pop(next(iter(self.history)))
         last = self.previous
-        if int(exitstatus) in (0, 1) and self.collected and len(self.completed) == self.collected:
+        if (
+            int(exitstatus) in (0, 1)
+            and self.collected
+            and len(self.completed) == self.collected
+        ):
             last = {
                 "selection": selection(self.config),
                 "seconds": sum(row["seconds"] for row in self.completed.values()),
@@ -336,16 +381,27 @@ class Scheduling:
             self.workers["serial"] = self.statistics()
         target = Path(self.config.invocation_params.dir) / self.target
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(json.dumps({
-            "schema": 1,
-            "schedule": self.mode,
-            "requested_workers": self.config.getoption("numprocesses", default=0),
-            "controller_session_seconds": max(0.0, perf_counter() - self.started),
-            "workers": self.workers,
-            "exit_code": int(exitstatus),
-            "utilization_basis": "test_protocol_seconds / worker_session_seconds",
-            "memory_basis": "process_peak_rss_or_windows_peak_working_set_bytes",
-        }, indent=2) + "\n", encoding="utf-8")
+        target.write_text(
+            json.dumps(
+                {
+                    "schema": 1,
+                    "schedule": self.mode,
+                    "requested_workers": self.config.getoption(
+                        "numprocesses", default=0
+                    ),
+                    "controller_session_seconds": max(
+                        0.0, perf_counter() - self.started
+                    ),
+                    "workers": self.workers,
+                    "exit_code": int(exitstatus),
+                    "utilization_basis": "test_protocol_seconds / worker_session_seconds",
+                    "memory_basis": "process_peak_rss_or_windows_peak_working_set_bytes",
+                },
+                indent=2,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
 
 
 # Register only when scheduling or telemetry is explicitly requested.
@@ -358,13 +414,23 @@ def configure_scheduling(config):
     if config.getoption("context_max_workers") < 1:
         raise pytest.UsageError("--context-max-workers must be positive")
     if config.getoption("context_affinity") and mode != "fixture":
-        raise pytest.UsageError("--context-affinity requires --context-schedule fixture")
+        raise pytest.UsageError(
+            "--context-affinity requires --context-schedule fixture"
+        )
     dist = config.getoption("dist", default="no")
     workers = config.getoption("numprocesses", default=0)
     if mode == "fixture" and (not workers or dist != "loadgroup"):
-        raise pytest.UsageError("fixture scheduling requires xdist -n N --dist loadgroup")
-    if workers and mode in ("duration", "failure") and dist not in ("load", "worksteal"):
-        raise pytest.UsageError("duration/failure scheduling requires --dist load or worksteal")
+        raise pytest.UsageError(
+            "fixture scheduling requires xdist -n N --dist loadgroup"
+        )
+    if (
+        workers
+        and mode in ("duration", "failure")
+        and dist not in ("load", "worksteal")
+    ):
+        raise pytest.UsageError(
+            "duration/failure scheduling requires --dist load or worksteal"
+        )
     if adaptive and not config.pluginmanager.hasplugin("xdist"):
         # xdist can also be explicitly registered by its module name.
         if not config.pluginmanager.hasplugin("xdist.plugin"):

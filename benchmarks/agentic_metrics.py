@@ -228,7 +228,17 @@ def analyze(lines, failures, count, encoding):
 
 
 # Run the same generated workload and resource worker for every reporter mode.
-def measure(path, mode, count, failures, env, encoding, capture=None, workers=0, scheduler="load"):
+def measure(
+    path,
+    mode,
+    count,
+    failures,
+    env,
+    encoding,
+    capture=None,
+    workers=0,
+    scheduler="load",
+):
     result = path / "measurement.json"
     result.unlink(missing_ok=True)
     flags = list(MODES[mode])
@@ -378,7 +388,9 @@ def main():
         default=1,
         help="Unmeasured runs per scenario and mode; use zero for correctness smoke tests",
     )
-    parser.add_argument("--workers", type=int, default=0, help="Use N local xdist workers; 0 is serial")
+    parser.add_argument(
+        "--workers", type=int, default=0, help="Use N local xdist workers; 0 is serial"
+    )
     parser.add_argument("--dist", choices=("load", "worksteal"), default="load")
     parser.add_argument("--mode", action="append", choices=MODES)
     parser.add_argument("--scenario", action="append", choices=SCENARIOS)
@@ -411,7 +423,16 @@ def main():
             suite(path, args.tests, failures)
             for _ in range(args.warmups):
                 for mode in modes:
-                    measure(path, mode, args.tests, failures, env, encoding, workers=args.workers, scheduler=args.dist)
+                    measure(
+                        path,
+                        mode,
+                        args.tests,
+                        failures,
+                        env,
+                        encoding,
+                        workers=args.workers,
+                        scheduler=args.dist,
+                    )
             for repeat in range(args.repeats):
                 order = list(modes)
                 rng.shuffle(order)
@@ -422,8 +443,15 @@ def main():
                         else None
                     )
                     row = measure(
-                        path, mode, args.tests, failures, env, encoding, capture,
-                        workers=args.workers, scheduler=args.dist,
+                        path,
+                        mode,
+                        args.tests,
+                        failures,
+                        env,
+                        encoding,
+                        capture,
+                        workers=args.workers,
+                        scheduler=args.dist,
                     )
                     samples.append(
                         dict(row, scenario=scenario, mode=mode, repeat=repeat)
