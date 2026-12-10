@@ -9,6 +9,14 @@ install:
 test:
     uv run --python 3.13 --extra test pytest -x -q -p no:context
 
+# Run fail-fast tests with two xdist workers and slowest phase timings
+test-parallel:
+    uv run --python 3.13 --extra test pytest -x -q -p no:context -n 2 --dist worksteal --durations=20 --durations-min=0
+
+# Compare serial and xdist execution with phase timings
+benchmark-parallel *args:
+    uv run --python 3.13 --extra test python benchmarks/parallel.py {{args}}
+
 # Run native tests and both reporters in the same synced environment
 validate: install
     uv run --no-sync pytest -x -q -p no:context

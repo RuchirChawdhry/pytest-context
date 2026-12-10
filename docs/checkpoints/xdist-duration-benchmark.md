@@ -1,0 +1,5 @@
+# xdist and phase-duration benchmark
+
+Run `task test:parallel` or `just test-parallel` for a fail-fast two-worker development run. Use `task benchmark:parallel` or `just benchmark-parallel` for serial, 2 and 4 worker comparisons with load/worksteal. Native pytest `--durations=20 --durations-min=0` reports setup, call and teardown; raw logs and median wall times are retained in benchmarks/results/agentic/parallel/. Compare identical outcome counts, and measure reporter overhead separately on a deterministic mixed synthetic workload. Reporter output is explicitly written to a file to preserve the terminal duration report. Do not enable workers automatically before the benchmark demonstrates a benefit.
+
+Local validation blocker: this execution environment has Python 3.13.5 and pytest 9.0.2, lacks xdist, and cannot resolve github.com to clone/install dependencies. Repository requires pytest >=9.2. The existing performance workflow is the version-correct validation path. No local suite or parallel benchmark result is claimed.

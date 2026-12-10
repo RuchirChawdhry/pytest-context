@@ -13,6 +13,14 @@ tasks:
     desc: Run the plugin test suite
     cmds:
       - uv run --python 3.13 --extra test pytest -x -q -p no:context
+  test:parallel:
+    desc: Run fail-fast tests with two xdist workers and slowest phase timings
+    cmds:
+      - uv run --python 3.13 --extra test pytest -x -q -p no:context -n 2 --dist worksteal --durations=20 --durations-min=0
+  benchmark:parallel:
+    desc: Compare serial and xdist execution with phase timings
+    cmds:
+      - uv run --python 3.13 --extra test python benchmarks/parallel.py {{.CLI_ARGS}}
   validate:
     desc: Run native pytest and both reporter smoke checks on Python 3.13
     deps: [install]
