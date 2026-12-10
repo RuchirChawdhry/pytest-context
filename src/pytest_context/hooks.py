@@ -265,7 +265,10 @@ class Reporter:
             report, self.limit
         )
         nodeid = report.nodeid
-        if self.config.getoption("context_schedule", default="native") == "fixture" and phase != "collection":
+        if (
+            self.config.getoption("context_schedule", default="native") == "fixture"
+            and phase != "collection"
+        ):
             from .scheduling import canonical_nodeid
 
             nodeid = canonical_nodeid(nodeid, loadgroup=True)
