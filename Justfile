@@ -3,7 +3,13 @@ default:
 
 # Sync the development environment
 install:
-    uv sync --python 3.13 --extra test
+    uv sync --python 3.13 --extra test --group quality
+
+# Apply Ruff lint fixes, including unsafe fixes, and format
+fix:
+    uv run --python 3.13 --extra test --group quality ruff check --fix --unsafe-fixes --exit-zero .
+    uv run --no-sync ruff format .
+    uv run --no-sync ruff check .
 
 # Run the plugin test suite
 test:
@@ -23,6 +29,7 @@ benchmark-parallel *args:
 
 # Run native tests and both reporters in the same synced environment
 validate: install
+    just fix
     uv run --no-sync pytest -x -q -p no:context -n 2 --dist worksteal --durations=20 --durations-min=0
     uv run --no-sync python scripts/validate_reporters.py
 

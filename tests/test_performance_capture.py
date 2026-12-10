@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from types import CodeType
 
 from pytest_context.collectors.source import function_source
 
@@ -93,9 +94,12 @@ def test_source_revision(tmp_path):
     path = tmp_path / "app.py"
     original = "def sample():\n    return 1\n"
     path.write_text(original, encoding="utf-8")
-    ns = {}
-    exec(compile(original, str(path), "exec"), ns)
-    code = ns["sample"].__code__
+    module = compile(original, str(path), "exec")
+    code = next(
+        constant
+        for constant in module.co_consts
+        if isinstance(constant, CodeType) and constant.co_name == "sample"
+    )
     first = function_source(code, 300)
     assert "return 1" in first["source"]
     first["source"] = "changed by consumer"

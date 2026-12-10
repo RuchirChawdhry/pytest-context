@@ -8,7 +8,13 @@ tasks:
   install:
     desc: Sync the development environment
     cmds:
-      - uv sync --python 3.13 --extra test
+      - uv sync --python 3.13 --extra test --group quality
+  fix:
+    desc: Apply Ruff lint fixes, including unsafe fixes, and format
+    cmds:
+      - uv run --python 3.13 --extra test --group quality ruff check --fix --unsafe-fixes --exit-zero .
+      - uv run --no-sync ruff format .
+      - uv run --no-sync ruff check .
   test:
     desc: Run the plugin test suite
     cmds:
@@ -29,6 +35,7 @@ tasks:
     desc: Run native pytest and both reporter smoke checks on Python 3.13
     deps: [install]
     cmds:
+      - task: fix
       - uv run --no-sync pytest -x -q -p no:context -n 2 --dist worksteal --durations=20 --durations-min=0
       - uv run --no-sync python scripts/validate_reporters.py
   demo:

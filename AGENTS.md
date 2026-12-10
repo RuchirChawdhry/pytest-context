@@ -13,3 +13,5 @@
 - Support pytest >=9.2,<10 only. Do not introduce pytest 8 compatibility shims or CI jobs; keep native pytest APIs.
 
 - Routine CI uses only Python 3.13 (no matrix); fail immediately on the first native test failure with pytest -x. Before committing, run `task validate` or `just validate` locally, including native pytest, pytest-context synthetic success/failure/mixed/collection smoke checks, and installed query CLI verification. Record any local execution blocker; never claim a skipped check passed.
+
+- Run `task fix` or `just fix` before committing Python changes. Apply `ruff check --fix --unsafe-fixes` and `ruff format`; fix any remaining lint violations manually. The validation command runs this automatically before tests. Keep CI autofix enabled as a backstop.
