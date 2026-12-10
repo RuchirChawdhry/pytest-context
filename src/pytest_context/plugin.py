@@ -7,12 +7,8 @@ from pathlib import Path
 import pytest
 
 from .config import add_options, apply_fields, apply_verbosity, enabled, outputs
-from .hooks import Reporter
-from .processors.delta import CacheHistory, History
-from .processors.redaction import Redactor
 from .profiles import apply_profiles, register_ini
 from .state import REDACTOR, REPORTER
-from .storage import Storage
 
 
 # Expose the opt-in flags through pytest's normal CLI.
@@ -27,12 +23,16 @@ def pytest_configure(config):
     apply_profiles(config)
     if not enabled(config):
         return
+    from .hooks import Reporter
+
     apply_verbosity(config)
     apply_fields(config)
     config.stash[REDACTOR] = None
     fields = config.getoption("context_redact_fields")
     patterns = config.getoption("context_redact_pattern") or []
     if config.getoption("context_redact") or fields is not None or patterns:
+        from .processors.redaction import Redactor
+
         names = (
             [name.strip() for name in fields.split(",")] if fields is not None else None
         )
@@ -58,7 +58,11 @@ def pytest_configure(config):
     targets = outputs(config)
     history = None
     if config.getoption("context_cache_history"):
+        from .processors.delta import CacheHistory
+
         if config.getoption("context_history"):
+        from .processors.delta import History
+
             raise pytest.UsageError(
                 "choose either --context-history or --context-cache-history"
             )
@@ -91,6 +95,8 @@ def pytest_configure(config):
         terminal = config.pluginmanager.getplugin("terminalreporter")
         if terminal is not None:
             config.pluginmanager.unregister(terminal)
+    from .storage import Storage
+
     try:
         storage = Storage(
             targets,

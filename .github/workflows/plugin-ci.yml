@@ -38,6 +38,6 @@ jobs:
       pytest-major: '9'
       use-pytest-group: false
       pytest-spec: '>=9.2,<10'
-      test-command: pytest -x -q -p no:context
+      test-command: pytest -x -q -p no:context -n 2 --dist worksteal --durations=20 --durations-min=0
       cli-command: pytest-context
       smoke-command: python scripts/validate_reporters.py

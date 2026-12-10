@@ -1,12 +1,18 @@
-"""Dispatch complete reports independently of pytest hooks."""
+"""Dispatch complete reports without importing unused serializers."""
 
-from . import ctrf, json, markdown, text, toml, yaml
+from functools import partial
+from importlib import import_module
+
+
+# Import only the requested renderer; Python caches the imported module.
+def render_module(module, document):
+    return import_module("." + module, __name__).render(document)
+
 
 RENDERERS = {
-    "json": json.render,
-    "json-ctrf": ctrf.render,
-    "yaml": yaml.render,
-    "toml": toml.render,
-    "text": text.render,
-    "markdown": markdown.render,
+    name: partial(render_module, module)
+    for name, module in {
+        "json": "json", "json-ctrf": "ctrf", "yaml": "yaml",
+        "toml": "toml", "text": "text", "markdown": "markdown",
+    }.items()
 }

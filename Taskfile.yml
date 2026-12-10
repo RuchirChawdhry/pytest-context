@@ -12,7 +12,11 @@ tasks:
   test:
     desc: Run the plugin test suite
     cmds:
-      - uv run --python 3.13 --extra test pytest -x -q -p no:context
+      - uv run --python 3.13 --extra test pytest -x -q -p no:context -n 2 --dist worksteal --durations=20 --durations-min=0
+  test:serial:
+    desc: Run the plugin test suite serially with phase timings
+    cmds:
+      - uv run --python 3.13 --extra test pytest -x -q -p no:context -n 0 --durations=20 --durations-min=0
   test:parallel:
     desc: Run fail-fast tests with two xdist workers and slowest phase timings
     cmds:
@@ -25,7 +29,7 @@ tasks:
     desc: Run native pytest and both reporter smoke checks on Python 3.13
     deps: [install]
     cmds:
-      - uv run --no-sync pytest -x -q -p no:context
+      - uv run --no-sync pytest -x -q -p no:context -n 2 --dist worksteal --durations=20 --durations-min=0
       - uv run --no-sync python scripts/validate_reporters.py
   demo:
     desc: Run intentionally failing synthetic tests

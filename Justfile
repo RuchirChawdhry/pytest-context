@@ -7,7 +7,11 @@ install:
 
 # Run the plugin test suite
 test:
-    uv run --python 3.13 --extra test pytest -x -q -p no:context
+    uv run --python 3.13 --extra test pytest -x -q -p no:context -n 2 --dist worksteal --durations=20 --durations-min=0
+
+# Run the plugin test suite serially with phase timings
+test-serial:
+    uv run --python 3.13 --extra test pytest -x -q -p no:context -n 0 --durations=20 --durations-min=0
 
 # Run fail-fast tests with two xdist workers and slowest phase timings
 test-parallel:
@@ -19,7 +23,7 @@ benchmark-parallel *args:
 
 # Run native tests and both reporters in the same synced environment
 validate: install
-    uv run --no-sync pytest -x -q -p no:context
+    uv run --no-sync pytest -x -q -p no:context -n 2 --dist worksteal --durations=20 --durations-min=0
     uv run --no-sync python scripts/validate_reporters.py
 
 # Run intentionally failing synthetic tests

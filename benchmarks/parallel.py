@@ -194,7 +194,7 @@ def main():
             "Raw logs contain all native --durations=20 reports. Wall time includes worker "
             "startup, collection and IPC. The synthetic workload uses explicit file reporting "
             "to keep the native terminal duration report available; it is not the stdout default. "
-            "Serial remains the default until measurements justify changing it."
+            "Serial remains available as an explicit control. Development defaults to two workers."
         ),
         "",
     ]
