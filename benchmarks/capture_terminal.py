@@ -132,7 +132,7 @@ def display_command(record, source):
         prefix, sep, tail = arg.rpartition("=")
         candidate = tail if sep else arg
         if Path(candidate).is_absolute():
-            relative = os.path.relpath(candidate, cwd)
+            relative = Path(os.path.relpath(candidate, cwd)).as_posix()
             args[i] = prefix + sep + relative if sep else relative
     return shlex.join(args)
 
