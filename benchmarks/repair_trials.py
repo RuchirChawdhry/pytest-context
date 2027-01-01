@@ -138,10 +138,10 @@ def environment():
 def write_project(path, case, hidden=False):
     path.mkdir(parents=True, exist_ok=True)
     for name, source in case["files"].items():
-        (path / name).write_text(source, encoding="utf-8")
-    (path / "test_public.py").write_text(case["public"], encoding="utf-8")
+        (path / name).write_bytes(source.encode())
+    (path / "test_public.py").write_bytes(case["public"].encode())
     if hidden:
-        (path / "test_held_out.py").write_text(case["hidden"], encoding="utf-8")
+        (path / "test_held_out.py").write_bytes(case["hidden"].encode())
     (path / "pytest.ini").write_text("[pytest]\n", encoding="utf-8")
 
 
