@@ -154,7 +154,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tests", type=int, default=100)
     parser.add_argument("--repeats", type=int, default=5)
-    parser.add_argument("--out", type=Path, default=Path("benchmarks/results/overhead_win"))
+    parser.add_argument(
+        "--out", type=Path, default=Path("benchmarks/results/overhead_win")
+    )
     args = parser.parse_args()
     if args.tests < 10 or args.repeats < 2:
         parser.error("use at least 10 tests and two measured repeats")
