@@ -1,8 +1,9 @@
 """Read reports incrementally without loading passing tests or the whole file."""
 
-import json
 import sys
 from contextlib import nullcontext
+
+from .protocol import decode_event
 
 
 # Yield complete records, allowing readers to handle an interrupted final write.
@@ -10,10 +11,13 @@ def events(path="-"):
     with (
         nullcontext(sys.stdin) if path == "-" else open(path, encoding="utf-8")
     ) as handle:
-        for line in handle:
+        for number, line in enumerate(handle, 1):
             if not line.endswith("\n"):
                 break
-            yield json.loads(line)
+            try:
+                yield decode_event(line)
+            except ValueError as exc:
+                raise ValueError(f"line {number}: {exc}") from exc
 
 
 # Filter existing evidence; no pytest invocation, collection or test selection.

@@ -64,3 +64,13 @@ def test_interrupted_input():
     result = query("failures", data=PAYLOAD + '{"event":')
     assert result.returncode == 0, result.stderr
     assert [json.loads(line) for line in result.stdout.splitlines()] == EVENTS[1:3]
+
+
+# Reject corrupt complete records without echoing sensitive input or a traceback.
+@pytest.mark.parametrize("bad", ["[]", "null", '{"value":NaN}', "{"])
+def test_invalid_record(bad):
+    result = query("first", data='{"event":"run_start"}\n' + bad + "\n")
+    assert result.returncode == 2
+    assert "line 2:" in result.stderr
+    assert "Traceback" not in result.stderr
+    assert not result.stdout

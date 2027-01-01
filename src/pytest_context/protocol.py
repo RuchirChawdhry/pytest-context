@@ -28,6 +28,17 @@ def invalid_constant(value):
     raise ValueError("invalid JSON constant: " + value)
 
 
+# Share strict record decoding without requiring the optional schema validator.
+def decode_event(line):
+    try:
+        event = json.loads(line, parse_constant=invalid_constant)
+    except ValueError as exc:
+        raise ValueError("invalid JSON event") from exc
+    if not isinstance(event, dict):
+        raise ValueError("event is not an object")  # noqa: TRY004 - invalid JSONL record value
+    return event
+
+
 # Never guess or repair a malformed complete JSON record; report its line number.
 def scan(path, emit=None, check=None):
     result = {"records": 0, "complete": False, "partial_line": False, "errors": []}
@@ -47,12 +58,9 @@ def scan(path, emit=None, check=None):
                 result["partial_line"] = True
                 break
             try:
-                event = json.loads(line, parse_constant=invalid_constant)
-            except ValueError:
-                problem(line_number, "invalid JSON event")
-                continue
-            if not isinstance(event, dict):
-                problem(line_number, "event is not an object")
+                event = decode_event(line)
+            except ValueError as exc:
+                problem(line_number, str(exc))
                 continue
             if check is not None:
                 error = next(check.iter_errors(event), None)
