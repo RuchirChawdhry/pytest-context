@@ -108,3 +108,34 @@ def test_locals(tmp_path):
     run, records = run_case(tmp_path, "failure_cases.py", extra=("--context-locals",))
     assert run.returncode == 1
     assert records[1]["error"]["frames"][-1]["locals"]["actual"] == "5"
+
+
+# Reporting an explicit cause must never invoke its truth protocol.
+def test_exception_truth(tmp_path):
+    path = tmp_path / "test_causes.py"
+    path.write_text(
+        """
+class Cause(Exception):
+    # Simulate exceptions whose truth test is unsafe or false.
+    def __bool__(self):
+        if self.args[0] == "unsafe":
+            raise ValueError("truth probe")
+        return False
+
+# Exercise both branches in a single real pytest process.
+def test_unsafe():
+    raise RuntimeError("outer") from Cause("unsafe")
+
+# A false-valued cause must survive serialization.
+def test_false():
+    raise RuntimeError("outer") from Cause("false")
+""",
+        encoding="utf-8",
+    )
+    run, records = run_case(tmp_path, str(path))
+    assert run.returncode == 1, run.stdout
+    assert records[-1]["failure_events"] == records[-1]["failed"] == 2
+    assert [r["error"]["cause"]["message"] for r in records[1:-1]] == [
+        "unsafe",
+        "false",
+    ]

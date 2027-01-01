@@ -48,7 +48,10 @@ def exception_record(exc, config, seen=None, hidden=(), depth=0):
         record["exception_count"] = len(exc.exceptions)
         if len(children) < len(exc.exceptions):
             record["exceptions_omitted"] = len(exc.exceptions) - len(children)
-    previous = exc.__cause__ or (None if exc.__suppress_context__ else exc.__context__)
+    # Exceptions may implement arbitrary truth testing.
+    previous = exc.__cause__
+    if previous is None and not exc.__suppress_context__:
+        previous = exc.__context__
     if (
         previous is not None
         and id(previous) not in seen
