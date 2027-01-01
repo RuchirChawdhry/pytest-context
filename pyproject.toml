@@ -1,15 +1,34 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "pytest-context"
-version = "0.3.1"
+version = "0.3.2"
 description = "Failure-first, agent-oriented pytest diagnostics"
 requires-python = ">=3.10"
 dependencies = ["pytest>=9.2,<10", "PyYAML>=6,<7", "tomli-w>=1,<2", "tomli>=2; python_version < '3.11'", "exceptiongroup>=1.2; python_version < '3.11'"]
 
-readme = "README.md"
+readme = "README.pypi.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{name = "Ruchir Chawdhry"}]
+keywords = ["pytest", "pytest-plugin", "testing", "test-reporting", "diagnostics", "jsonl", "coding-agents"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Framework :: Pytest",
+  "Intended Audience :: Developers",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Software Development :: Testing",
+]
+
+[project.urls]
+Homepage = "https://github.com/RuchirChawdhry/pytest-context"
+Repository = "https://github.com/RuchirChawdhry/pytest-context"
+Documentation = "https://github.com/RuchirChawdhry/pytest-context#readme"
+Issues = "https://github.com/RuchirChawdhry/pytest-context/issues"
+Changelog = "https://github.com/RuchirChawdhry/pytest-context/releases"
 
 [project.optional-dependencies]
 parallel = ["pytest-xdist>=3.6,<4"]
