@@ -1,5 +1,6 @@
 """Apply pytest's traceback hiding and project-aware frame selection."""
 
+from functools import lru_cache
 from pathlib import Path
 
 
@@ -16,11 +17,15 @@ def hidden_frames(excinfo):
     return hidden
 
 
+# Cache path part classification; paths repeat heavily across failures.
+@lru_cache(maxsize=8192)
+def _is_external_path(path):
+    return any(part in (".venv", "venv", "site-packages") for part in Path(path).parts)
+
+
 # Exclude common installed dependency locations inside the project root.
 def project_frame(path):
-    return path is not None and not any(
-        part in (".venv", "venv", "site-packages") for part in Path(path).parts
-    )
+    return path is not None and not _is_external_path(path)
 
 
 # Keep the outer project entry and innermost failure frames when shortening.

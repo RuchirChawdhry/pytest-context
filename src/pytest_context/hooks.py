@@ -51,6 +51,15 @@ class Reporter:
         self.revision = None
         self.metrics = config.getoption("context_metrics")
         self.flush_total = self.flush_max = self.flush_count = 0
+        # Cache frequently-read options; getoption has measurable overhead.
+        self._no_source = config.getoption("context_no_source")
+        self._no_streams = config.getoption("context_no_streams")
+        self._mocks = config.getoption("context_mocks")
+        self._dependencies = config.getoption("context_dependencies")
+        self._live = config.getoption("context_live")
+        self._max_event_bytes = config.getoption("context_max_event_bytes")
+        self._schedule = config.getoption("context_schedule", default="native")
+        self._root = config.rootpath.resolve()
 
     # Record run metadata before collection starts.
     def pytest_sessionstart(self, session):
@@ -100,9 +109,7 @@ class Reporter:
                 failures = self.active_item.stash[FIXTURE_FAILURES]
                 if len(failures) < 8:
                     failures.append(
-                        fixture_definition(
-                            fixturedef, self.config.rootpath.resolve(), self.limit
-                        )
+                        fixture_definition(fixturedef, self._root, self.limit)
                     )
             raise
 
@@ -131,20 +138,18 @@ class Reporter:
                 assertion = self.assertions.consume(
                     exc,
                     report.context_error["message"],
-                    include_source=not self.config.getoption("context_no_source"),
+                    include_source=not self._no_source,
                 )
                 if assertion is not None:
                     report.context_error["assertion"] = assertion
-                if self.config.getoption("context_mocks") and isinstance(
-                    exc, AssertionError
-                ):
+                if self._mocks and isinstance(exc, AssertionError):
                     mock = mock_evidence(exc, self.limit)
                     if mock:
                         report.context_error["mock"] = mock
                 if report.when == "call":
                     report.context_error["call_capture"] = self.calls.status
                     report.context_error["related_calls"] = self.calls.evidence()
-                if self.config.getoption("context_dependencies"):
+                if self._dependencies:
                     report.context_error["dependencies"] = dependencies(
                         report.context_error, self.config.rootpath
                     )
@@ -265,10 +270,7 @@ class Reporter:
             report, self.limit
         )
         nodeid = report.nodeid
-        if (
-            self.config.getoption("context_schedule", default="native") == "fixture"
-            and phase != "collection"
-        ):
+        if self._schedule == "fixture" and phase != "collection":
             from .scheduling import canonical_nodeid
 
             nodeid = canonical_nodeid(nodeid, loadgroup=True)
@@ -304,7 +306,7 @@ class Reporter:
         if source_group:
             payload["source_fingerprint"] = source_group
             self.source_groups[source_group] += 1
-        if not self.config.getoption("context_no_streams"):
+        if not self._no_streams:
             payload["streams"] = streams(report, self.limit)
         event = self.run.event("failure", **payload)
         event = project(event, *self.config.stash[FIELDS])
@@ -312,7 +314,7 @@ class Reporter:
             event = self.config.stash[REDACTOR].event(event)
         if "latency" in event:
             event["latency"]["controller_processing_ns"] = monotonic_ns() - started
-        event = bound_event(event, self.config.getoption("context_max_event_bytes"))
+        event = bound_event(event, self._max_event_bytes)
         if self.metrics:
             before_write = monotonic_ns()
             self.storage.write(event)
@@ -324,7 +326,7 @@ class Reporter:
             self.storage.write(event)
         if self.history is not None:
             self.history.observe(event)
-        if self.config.getoption("context_live"):
+        if self._live:
             from .renderers.text import failure_text
 
             terminal = self.config.pluginmanager.getplugin("terminalreporter")

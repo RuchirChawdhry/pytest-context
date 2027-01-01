@@ -15,12 +15,18 @@ from .frames import frames
 
 
 # Preserve exception causes and contexts with cycle and depth limits.
-def exception_record(exc, config, seen=None, hidden=(), depth=0):
+def exception_record(
+    exc, config, seen=None, hidden=(), depth=0, _limit=None, _root=None
+):
     seen = set() if seen is None else seen
     seen.add(id(exc))
     if depth and exc.__traceback__ is not None:
         hidden = hidden_frames(pytest.ExceptionInfo.from_exception(exc))
-    limit = config.getoption("context_max_chars")
+    if _limit is None:
+        _limit = config.getoption("context_max_chars")
+    if _root is None:
+        _root = config.rootpath.resolve()
+    limit = _limit
     try:
         message = clip(str(exc), limit)
     except Exception:  # noqa: BLE001 - user-defined exception formatting can fail
@@ -28,7 +34,7 @@ def exception_record(exc, config, seen=None, hidden=(), depth=0):
     record = {
         "type": type(exc).__name__,
         "message": message,
-        "frames": frames(exc.__traceback__, config.rootpath.resolve(), config, hidden),
+        "frames": frames(exc.__traceback__, _root, config, hidden),
     }
     notes = getattr(exc, "__notes__", ())
     if isinstance(notes, (list, tuple)):
@@ -43,7 +49,11 @@ def exception_record(exc, config, seen=None, hidden=(), depth=0):
             if depth >= 3 or len(seen) >= 24:
                 break
             if id(child) not in seen:
-                children.append(exception_record(child, config, seen, depth=depth + 1))
+                children.append(
+                    exception_record(
+                        child, config, seen, depth=depth + 1, _limit=_limit, _root=_root
+                    )
+                )
         record["exceptions"] = children
         record["exception_count"] = len(exc.exceptions)
         if len(children) < len(exc.exceptions):
@@ -59,7 +69,7 @@ def exception_record(exc, config, seen=None, hidden=(), depth=0):
         and len(seen) < 24
     ):
         record["cause" if exc.__cause__ is not None else "context"] = exception_record(
-            previous, config, seen, depth=depth + 1
+            previous, config, seen, depth=depth + 1, _limit=_limit, _root=_root
         )
     return record
 

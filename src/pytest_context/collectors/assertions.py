@@ -5,6 +5,7 @@ import dis
 import linecache
 import math
 import sys
+from functools import lru_cache
 from itertools import islice
 
 import pytest
@@ -14,6 +15,34 @@ from ..processors.budget import clip
 SCALARS = (str, int, float, bool, type(None))
 MAX_ITEMS = 16
 MAX_DEPTH = 3
+
+
+# Cache raise instruction offsets per code object; disassembly is expensive.
+@lru_cache(maxsize=4096)
+def _raise_offsets(code):
+    return frozenset(
+        i.offset
+        for i in dis.get_instructions(code)
+        if i.opname in ("RAISE_VARARGS", "RERAISE")
+    )
+
+
+# Cache parsed ASTs per source file; parsing is expensive and files rarely change.
+@lru_cache(maxsize=256)
+def _parsed_source(filename):
+    try:
+        return ast.parse("".join(linecache.getlines(filename)))
+    except (OSError, SyntaxError, ValueError):
+        return None
+
+
+# Cache raw source text alongside the parsed AST.
+@lru_cache(maxsize=256)
+def _source_text(filename):
+    try:
+        return "".join(linecache.getlines(filename))
+    except (OSError, ValueError):
+        return ""
 
 
 # Render only exact builtin values; do not invoke application-defined repr.
@@ -143,6 +172,12 @@ def differences(op, left, right, limit):
     return changes[:MAX_ITEMS]
 
 
+# Cache whether a code object belongs to pytest's assertion-rewritten frames.
+@lru_cache(maxsize=4096)
+def _is_assertion_frame(code):
+    return any(name.startswith("@py_assert") for name in code.co_varnames)
+
+
 # Capture the native hook's call stack, including rewritten user frames.
 def assertion_sites():
     frame = sys._getframe(1)
@@ -153,10 +188,9 @@ def assertion_sites():
             caller = frame.f_back
             if caller is not None:
                 candidates.append((caller, caller.f_lineno, caller.f_lasti))
-        if (
-            "@pytest_ar" in frame.f_globals
-            or any(name.startswith("@py_assert") for name in code.co_varnames)
-        ) and not any(site[0] is frame for site in candidates):
+        if ("@pytest_ar" in frame.f_globals or _is_assertion_frame(code)) and not any(
+            site[0] is frame for site in candidates
+        ):
             candidates.append((frame, frame.f_lineno, frame.f_lasti))
         frame = frame.f_back
     return candidates
@@ -164,9 +198,8 @@ def assertion_sites():
 
 # Use source spans as corroboration, not an assumption about pytest bytecode lines.
 def assert_span(frame, line):
-    try:
-        tree = ast.parse("".join(linecache.getlines(frame.f_code.co_filename)))
-    except (OSError, SyntaxError, ValueError):
+    tree = _parsed_source(frame.f_code.co_filename)
+    if tree is None:
         return None
     return next(
         (
@@ -184,9 +217,8 @@ def same_assertion(frame, observed_line, observed_offset, tb):
     if tb.tb_lasti <= observed_offset:
         return False
     if any(
-        i.opname in ("RAISE_VARARGS", "RERAISE")
-        for i in dis.get_instructions(frame.f_code)
-        if observed_offset < i.offset < tb.tb_lasti
+        observed_offset < offset < tb.tb_lasti
+        for offset in _raise_offsets(frame.f_code)
     ):
         return False
     span = assert_span(frame, tb.tb_lineno)
@@ -295,7 +327,7 @@ class AssertionCapture:
             if tb is not None and include_source:
                 span = assert_span(tb.tb_frame, tb.tb_lineno)
                 if span is not None:
-                    source = "".join(linecache.getlines(tb.tb_frame.f_code.co_filename))
+                    source = _source_text(tb.tb_frame.f_code.co_filename)
                     expression = ast.get_source_segment(source, span.test)
                     if expression:
                         result["expression"] = clip(expression, self.limit)

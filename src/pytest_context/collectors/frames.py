@@ -1,6 +1,7 @@
 """Extract project traceback frames while the exception is still alive."""
 
 import linecache
+from functools import lru_cache
 from pathlib import Path
 
 from ..config import frame_limit
@@ -10,12 +11,30 @@ from .arguments import arguments
 from .source import function_source
 
 
+# Cache resolved absolute paths; filesystem resolution is expensive on Windows.
+@lru_cache(maxsize=8192)
+def _resolved(filename):
+    try:
+        return Path(filename).resolve()
+    except (OSError, ValueError):
+        return None
+
+
+# Cache the full relative-path result; relative_to is slow on Windows.
+@lru_cache(maxsize=8192)
+def _relative_cached(filename, root):
+    resolved = _resolved(filename)
+    if resolved is None:
+        return None
+    try:
+        return resolved.relative_to(root).as_posix()
+    except ValueError:
+        return None
+
+
 # Use project-relative paths and exclude external paths from normal frames.
 def relative(filename, root):
-    try:
-        return Path(filename).resolve().relative_to(root).as_posix()
-    except (ValueError, OSError):
-        return None
+    return _relative_cached(filename, root)
 
 
 # Avoid invoking arbitrary user-defined repr implementations.
@@ -41,6 +60,9 @@ def frames(tb, root, config, hidden=()):
     fallback = None
     terminal = None
     limit = config.getoption("context_max_chars")
+    no_source = config.getoption("context_no_source")
+    capture_args = config.getoption("context_args")
+    capture_locals = config.getoption("context_locals")
     while tb is not None:
         frame = tb.tb_frame
         if (frame, tb.tb_lineno) in hidden:
@@ -55,18 +77,16 @@ def frames(tb, root, config, hidden=()):
             "function": frame.f_code.co_name,
             "statement": clip(linecache.getline(filename, line).strip(), limit),
         }
-        entry["scope"] = "project" if project_frame(path) else "external"
+        is_project = project_frame(path)
+        entry["scope"] = "project" if is_project else "external"
         fallback = entry
         terminal = entry
-        if project_frame(path):
-            if (
-                not config.getoption("context_no_source")
-                and frame.f_code.co_name != "<module>"
-            ):
+        if is_project:
+            if not no_source and frame.f_code.co_name != "<module>":
                 entry.update(function_source(frame.f_code, limit))
-            if config.getoption("context_args"):
+            if capture_args:
                 entry["arguments_at_failure"] = arguments(frame, limit)
-            if config.getoption("context_locals"):
+            if capture_locals:
                 entry["locals"] = scalar_locals(frame, limit)
             result.append(entry)
         tb = tb.tb_next
