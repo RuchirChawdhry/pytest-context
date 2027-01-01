@@ -4,6 +4,8 @@ import inspect
 import linecache
 import os
 from functools import lru_cache
+from hashlib import blake2b
+from pathlib import Path
 
 from ..processors.budget import clip
 
@@ -33,6 +35,10 @@ def function_source(code, limit):
             info.st_size,
             info.st_mtime_ns,
             info.st_ctime_ns,
+            # Windows ctime records creation, so restored mtime can hide edits.
+            blake2b(Path(path).read_bytes(), digest_size=16).digest()
+            if os.name == "nt"
+            else None,
         )
     except (OSError, ValueError):
         # Generated or loader-provided sources may change without a filesystem revision.
