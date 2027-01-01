@@ -1,3 +1,5 @@
+pytest-context-status-20270101-165702.md
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]
@@ -224,3 +226,5 @@ __marimo__/
 
 # Agent diagnostics (may contain sensitive information)
 .pytest-context/
+
+
